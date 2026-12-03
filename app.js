@@ -12,9 +12,9 @@
 
   var CLAVE = 'plank23.v3';
   var CLAVE_VIEJA = 'plank23.v2';
-  var CLAVE_TEMA = 'plank23.tema';
+  var CLAVE_TEMA = 'plank23.tema.v2';
 
-  var datos = { materias: {}, electivas: [], ajustes: C.ajustesVacios() };
+  var datos = { materias: {}, electivas: [], ajustes: C.ajustesVacios(), horarios: normalizarHorarios() };
   var persistencia = true;
 
   var seccion = 'plan';
@@ -30,24 +30,19 @@
 
   // --------------------------------------------------------------- datos
 
-  // Materias opcionales (hoy sólo el Seminario Integrador, que se cursa nada
-  // más si querés el título intermedio). Mientras no digas que la vas a cursar,
-  // queda anulada: se muestra en la grilla para que puedas decidir, pero no
-  // participa de nada — ni del total, ni del peso, ni del camino crítico.
-  function anulada(m) {
-    if (!m.opcional) return false;
-    var r = datos.materias[m.codigo];
-    return !(r && r.cursare === true);
-  }
-
   function todas() { return PLAN_K23.concat(datos.electivas); }
 
-  // Lo que de verdad cuenta para tu carrera.
+  // Lo que de verdad cuenta para tu carrera: el plan menos lo que está marcado
+  // `noCuenta` (Seminario Integrador y PPS), más las electivas que cargaste.
+  // Las `noCuenta` se ven en la grilla por nivel para saber que existen, pero no
+  // participan de ningún cálculo: ni del total, ni del peso, ni del camino
+  // crítico. La única excepción es el título intermedio, que sí pide el
+  // Seminario Integrador y trabaja sobre PLAN_K23 completo.
   function activas() {
-    return PLAN_K23.filter(function (m) { return !anulada(m); }).concat(datos.electivas);
+    return obligatoriasActivas().concat(datos.electivas);
   }
   function obligatoriasActivas() {
-    return PLAN_K23.filter(function (m) { return !anulada(m); });
+    return PLAN_K23.filter(function (m) { return !m.noCuenta; });
   }
 
   var indice = {};
@@ -69,7 +64,8 @@
     datos = {
       materias: d.materias,
       electivas: d.electivas || [],
-      ajustes: Object.assign(C.ajustesVacios(), d.ajustes || {})
+      ajustes: Object.assign(C.ajustesVacios(), d.ajustes || {}),
+      horarios: normalizarHorarios(d.horarios)
     };
     // `finalesAdeudados` ya no se carga a mano: se deriva de las regularizadas.
     delete datos.ajustes.finalesAdeudados;
@@ -190,15 +186,86 @@
     return n;
   }
 
-  function esElectiva(id) { return id.indexOf('EL:') === 0; }
+  function esElectiva(id) { return datos.electivas.some(function (e) { return e.codigo === id; }); }
 
-  function chip(estado, puede) {
-    var c = el('span', 'chip' + (puede ? ' chip--puede' : ''));
-    c.dataset.e = puede ? 'puede' : estado;
-    var pt = el('i', 'chip__pt');
-    pt.setAttribute('aria-hidden', 'true');
-    c.appendChild(pt);
-    c.appendChild(document.createTextNode(puede ? 'Podés cursarla' : ETIQUETA[estado]));
+  // Horas semanales de cursada. Las electivas no declaran carga horaria en el
+  // listado del plan, así que se les asume `HORAS_ELECTIVA`.
+  var HS_ELECTIVA = (typeof HORAS_ELECTIVA === 'number') ? HORAS_ELECTIVA : 4;
+  function horasDe(m) {
+    return (m && typeof m.horas === 'number') ? m.horas : HS_ELECTIVA;
+  }
+  function sumaHoras(ms) {
+    return ms.reduce(function (a, m) { return a + horasDe(m); }, 0);
+  }
+  function hs(n) { return n + ' hs semanales'; }
+
+  // El color de una materia sale de su situación, que no es lo mismo que su
+  // estado: una sin cursar puede estar habilitada o bloqueada.
+  function situacionDe(m) {
+    var estado = estadoDe(m.codigo);
+    if (m.noCuenta) return estado === 'sin-cursar' ? 'suelta' : estado;
+    if (puedeCursar(m)) return 'puede';
+    return estado === 'sin-cursar' ? 'bloqueada' : estado;
+  }
+
+  function textoSituacion(m) {
+    var sit = situacionDe(m);
+    var estado = estadoDe(m.codigo);
+    if (sit === 'puede') return 'Podés cursarla';
+    if (sit === 'bloqueada') {
+      var n = faltantes(m).length;
+      return n === 1 ? 'Te falta 1' : 'Te faltan ' + n;
+    }
+    var texto = ETIQUETA[estado];
+    if (m.noCuenta) return texto + ' · no suma al total';
+    if (estado === 'regularizada') return texto + ' · debés el final';
+    return texto;
+  }
+
+  function marcaSituacion(sit) {
+    if (sit === 'aprobada' || sit === 'promocionada') {
+      var t = el('span', 'marca', '✓');
+      t.setAttribute('aria-hidden', 'true');
+      return t;
+    }
+    if (sit !== 'bloqueada') return null;
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 12 14');
+    svg.setAttribute('class', 'marca marca--candado');
+    svg.setAttribute('aria-hidden', 'true');
+    var arco = document.createElementNS(ns, 'path');
+    arco.setAttribute('d', 'M3 6V4.5a3 3 0 0 1 6 0V6');
+    arco.setAttribute('fill', 'none');
+    arco.setAttribute('stroke', 'currentColor');
+    arco.setAttribute('stroke-width', '1.6');
+    var cuerpo = document.createElementNS(ns, 'rect');
+    cuerpo.setAttribute('x', '1'); cuerpo.setAttribute('y', '6');
+    cuerpo.setAttribute('width', '10'); cuerpo.setAttribute('height', '7');
+    cuerpo.setAttribute('rx', '1.5');
+    cuerpo.setAttribute('fill', 'currentColor');
+    svg.appendChild(arco);
+    svg.appendChild(cuerpo);
+    return svg;
+  }
+
+  function ariaMateria(m) {
+    var r = datos.materias[m.codigo];
+    var sit = situacionDe(m);
+    return m.nombre + '. ' + ETIQUETA[estadoDe(m.codigo)] +
+      (sit === 'puede' ? ', podés cursarla' : '') +
+      (sit === 'bloqueada' ? ', bloqueada, ' + textoSituacion(m).toLowerCase() + ' de sus correlativas' : '') +
+      (m.noCuenta ? ', no cuenta como una materia más' : '') +
+      (r && typeof r.nota === 'number' ? ', nota ' + r.nota : '');
+  }
+
+  function chip(m) {
+    var sit = situacionDe(m);
+    var c = el('span', 'chip');
+    c.dataset.sit = sit;
+    var marca = marcaSituacion(sit);
+    if (marca) c.appendChild(marca);
+    c.appendChild(document.createTextNode(textoSituacion(m)));
     return c;
   }
 
@@ -213,7 +280,15 @@
     g('peso-nuevo').textContent = m.hayDatos ? String(m.pesoNuevo) : '—';
     g('promedio').textContent = m.promedio === null ? '—' : m.promedio.toFixed(2);
     g('promedio-pond').textContent = m.promedioPonderado === null ? '—' : m.promedioPonderado.toFixed(2);
-    g('aprobadas').textContent = m.mApTotal + ' / ' + obligatoriasActivas().length;
+    // El total va sobre las 43 de la carrera, electivas incluidas: `mApTotal` ya
+    // las cuenta. Abajo, la misma cuenta sin electivas, que es lo que se ve en la
+    // grilla por nivel.
+    var apElectivas = datos.electivas.filter(function (e) {
+      return C.APROBADAS[estadoDe(e.codigo)];
+    }).length;
+    g('aprobadas').textContent = m.mApTotal + ' / ' + totalCarrera();
+    g('aprobadas-pie').textContent = (m.mApTotal - apElectivas) + ' / ' +
+      obligatoriasActivas().length + ' sin electivas';
     g('habilitadas').textContent = n(activas().filter(puedeCursar).length);
 
     g('formulas').textContent = m.hayDatos
@@ -227,76 +302,21 @@
 
   // ------------------------------------------------------------ materias
 
-  function filaMateria(m) {
-    var envoltorio = el('div', 'fila-wrap');
-    var estado = estadoDe(m.codigo);
-    var puede = puedeCursar(m);
-    var r = datos.materias[m.codigo];
-
-    var b = el('button', 'mat');
-    b.type = 'button';
-    b.dataset.id = m.codigo;
-    b.setAttribute('aria-expanded', String(abierta === m.codigo));
-
-    var id = el('span', 'mat__id');
-    id.appendChild(el('span', 'mat__nombre', m.nombre));
-    b.appendChild(id);
-
-    var der = el('span', 'mat__der');
-    if (r && typeof r.nota === 'number') der.appendChild(el('span', 'mat__nota', String(r.nota)));
-    der.appendChild(chip(estado, puede));
-    var fl = el('span', 'mat__flecha', '›');
-    fl.setAttribute('aria-hidden', 'true');
-    der.appendChild(fl);
-    b.appendChild(der);
-
-    b.setAttribute('aria-label', m.nombre + '. ' + ETIQUETA[estado] +
-      (puede ? ', podés cursarla' : '') +
-      (r && typeof r.nota === 'number' ? ', nota ' + r.nota : ''));
-
-    envoltorio.appendChild(b);
-    if (abierta === m.codigo) envoltorio.appendChild(editor(m));
-    return envoltorio;
-  }
-
   function editor(m) {
     var r = rec(m.codigo);
     var caja = el('div', 'edit');
 
-    // Las opcionales se resuelven antes que nada: si no la vas a cursar, no hay
-    // estado que cargar y la materia queda fuera de todo el cálculo.
-    if (m.opcional) {
-      caja.appendChild(el('span', 'edit__lab', '¿La vas a cursar?'));
-      var sino = el('div', 'edit__estados');
-      sino.setAttribute('role', 'radiogroup');
-      sino.setAttribute('aria-label', '¿Vas a cursar ' + m.nombre + '?');
-      [{ v: true, t: 'Sí, la voy a cursar' }, { v: false, t: 'No' }].forEach(function (o) {
-        var b = el('button', 'opt');
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String((r.cursare === true) === o.v));
-        b.textContent = o.t;
-        b.addEventListener('click', function () {
-          r.cursare = o.v;
-          // Al anularla se limpia lo cargado: no puede quedar una nota fantasma
-          // sumando en un cálculo del que la materia ya no participa.
-          if (!o.v) { r.estado = 'sin-cursar'; r.nota = null; r.anio = null; }
-          guardar();
-          pintarTodo();
-        });
-        sino.appendChild(b);
-      });
-      caja.appendChild(sino);
-
+    // Las que no cuentan se cargan igual que cualquier otra —para que quede
+    // anotado— pero se avisa arriba de todo que no mueven ningún número.
+    if (m.noCuenta) {
       var expl = el('p', 'edit__nota');
-      expl.appendChild(el('b', null, 'Materia opcional. '));
+      expl.appendChild(el('b', null, 'No cuenta como una materia más. '));
       expl.appendChild(document.createTextNode(
-        'Sólo hace falta si querés el título intermedio. Mientras digas que no, queda anulada: ' +
-        'no cuenta en el total del plan, ni en el peso académico, ni en el camino crítico, y no ' +
-        'aparece en el mapa ni en las herramientas.'));
+        (m.motivoNoCuenta ? m.motivoNoCuenta + ' ' : '') +
+        'Podés cargarle el estado para tenerlo anotado, pero no entra en el total de la carrera, ' +
+        'ni en el peso académico, ni en el camino crítico, y no aparece en el mapa ni en las ' +
+        'herramientas.'));
       caja.appendChild(expl);
-
-      if (anulada(m)) return caja;
     }
 
     caja.appendChild(el('span', 'edit__lab', 'Estado'));
@@ -308,17 +328,20 @@
       o.type = 'button';
       o.setAttribute('role', 'radio');
       o.setAttribute('aria-checked', String(r.estado === e.id));
+      o.dataset.sit = e.id;
       var pt = el('i', 'chip__pt');
       pt.setAttribute('aria-hidden', 'true');
       pt.style.background = colorDe(e.id);
       o.appendChild(pt);
       o.appendChild(document.createTextNode(e.etiqueta));
       o.addEventListener('click', function () {
+        var yaEstabaAprobada = !!C.APROBADAS[r.estado];
         r.estado = e.id;
         if (e.id === 'sin-cursar') { r.nota = null; r.anio = null; }
         else if (!r.anio) r.anio = CICLO;
         guardar();
         pintarTodo();
+        if (!yaEstabaAprobada && C.APROBADAS[e.id]) festejar();
       });
       ops.appendChild(o);
     });
@@ -420,6 +443,7 @@
       quitar.addEventListener('click', function () {
         datos.electivas = datos.electivas.filter(function (e) { return e.codigo !== m.codigo; });
         delete datos.materias[m.codigo];
+        datos.horarios.forEach(function (alt) { quitarDeAlternativa(alt, m.codigo); });
         if (abierta === m.codigo) abierta = null;
         reindexar();
         guardar();
@@ -432,49 +456,36 @@
   }
 
   function colorDe(estado) {
-    if (estado === 'cursando') return 'var(--naranja)';
+    if (estado === 'cursando') return 'var(--violeta)';
     if (estado === 'regularizada') return 'var(--amarillo)';
     if (estado === 'aprobada') return 'var(--verde)';
-    if (estado === 'promocionada') return 'var(--violeta)';
+    if (estado === 'promocionada') return 'var(--verde)';
     if (estado === 'abandonada') return 'var(--rojo)';
     return 'var(--gris)';
   }
 
-  // Celda compacta de la grilla: nombre arriba, código y estado escrito abajo.
+  // Celda de la grilla: pintada entera según la situación, con ella escrita.
   function celda(m) {
-    var estado = estadoDe(m.codigo);
-    var puede = puedeCursar(m);
     var r = datos.materias[m.codigo];
+    var sit = situacionDe(m);
 
     var b = el('button', 'celda');
     b.type = 'button';
     b.dataset.id = m.codigo;
+    b.dataset.sit = sit;
+    b.title = m.nombre;
     if (abierta === m.codigo) b.classList.add('is-abierta');
 
     b.appendChild(el('span', 'celda__nom', m.nombre));
 
-    var esAnulada = anulada(m);
-    if (esAnulada) b.classList.add('is-anulada');
-    // Gancho para que el CSS pueda mandar al fondo lo que ya esta cerrado.
-    // Regularizada no entra: todavia debe el final.
-    if (C.APROBADAS[estado]) b.classList.add('is-aprobada');
-
     var pie = el('span', 'celda__pie');
-    var pt = el('i', 'chip__pt');
-    pt.setAttribute('aria-hidden', 'true');
-    pt.style.background = esAnulada ? 'var(--label-3)' : (puede ? 'var(--accent)' : colorDe(estado));
-    pie.appendChild(pt);
-    pie.appendChild(el('span', null,
-      esAnulada ? 'Opcional · no la vas a cursar'
-                : (puede ? 'Podés cursarla' : ETIQUETA[estado])));
+    var marca = marcaSituacion(sit);
+    if (marca) pie.appendChild(marca);
+    pie.appendChild(el('span', null, textoSituacion(m)));
     if (r && typeof r.nota === 'number') pie.appendChild(el('span', 'celda__nota', String(r.nota)));
     b.appendChild(pie);
 
-    b.setAttribute('aria-label', esAnulada
-      ? m.nombre + '. Materia opcional que decidiste no cursar.'
-      : m.nombre + '. ' + ETIQUETA[estado] +
-        (puede ? ', podés cursarla' : '') +
-        (r && typeof r.nota === 'number' ? ', nota ' + r.nota : ''));
+    b.setAttribute('aria-label', ariaMateria(m));
     b.setAttribute('aria-expanded', String(abierta === m.codigo));
     return b;
   }
@@ -489,7 +500,7 @@
     cont.textContent = '';
 
     for (var n = 1; n <= 5; n++) {
-      var delNivel = PLAN_K23.filter(function (m) { return m.nivel === n; });
+      var delNivel = obligatoriasActivas().filter(function (m) { return m.nivel === n; });
       if (soloPuedo) delNivel = delNivel.filter(puedeCursar);
 
       var col = el('div', 'nivel');
@@ -503,6 +514,41 @@
       col.appendChild(card);
       cont.appendChild(col);
     }
+    cont.appendChild(columnaElectivas());
+  }
+
+  // Sexta columna: las que ya elegiste y un casillero por cada una que falta.
+  function columnaElectivas() {
+    var col = el('div', 'nivel');
+    col.appendChild(el('h3', 'nivel__cab', 'Electivas'));
+    var card = el('div', 'card');
+
+    var elegidas = soloPuedo ? datos.electivas.filter(puedeCursar) : datos.electivas;
+    elegidas.forEach(function (m) { card.appendChild(celda(m)); });
+
+    for (var i = datos.electivas.length; i < CUPO_ELECTIVAS; i++) {
+      var elegir = el('button', 'celda celda--elegir');
+      elegir.type = 'button';
+      elegir.appendChild(el('span', 'celda__nom', '+ Elegir electiva'));
+      elegir.appendChild(el('span', 'celda__pie', 'De 3.º o 4.º nivel'));
+      elegir.addEventListener('click', abrirElectiva);
+      card.appendChild(elegir);
+    }
+
+    for (var j = 0; !soloPuedo && j < ELECTIVAS_NIVEL5; j++) {
+      var hueco = el('div', 'celda celda--hueco');
+      hueco.dataset.sit = 'bloqueada';
+      hueco.appendChild(el('span', 'celda__nom', 'Electiva de 5.º'));
+      var pie = el('span', 'celda__pie');
+      pie.appendChild(marcaSituacion('bloqueada'));
+      pie.appendChild(el('span', null, 'Todavía no disponible'));
+      hueco.appendChild(pie);
+      card.appendChild(hueco);
+    }
+
+    if (!card.firstChild) card.appendChild(el('p', 'vacio', 'Nada por acá.'));
+    col.appendChild(card);
+    return col;
   }
 
   // El editor vive debajo de la grilla, siempre en el mismo lugar.
@@ -510,9 +556,7 @@
     var cont = document.getElementById('editor-materia');
     if (!cont) return;
     cont.textContent = '';
-    // Las electivas son una lista de una sola columna y abren su editor en
-    // línea; acá sólo se atiende a las materias de la grilla.
-    if (!abierta || !indice[abierta] || esElectiva(abierta)) return;
+    if (!abierta || !indice[abierta]) return;
 
     var m = indice[abierta];
     var card = el('div', 'card edcard');
@@ -529,30 +573,12 @@
     x.addEventListener('click', function () {
       abierta = null;
       pintarNiveles();
-      pintarElectivas();
     });
     cab.appendChild(x);
     card.appendChild(cab);
 
     card.appendChild(editor(m));
     cont.appendChild(card);
-  }
-
-  function pintarElectivas() {
-    var cont = document.getElementById('electivas');
-    cont.textContent = '';
-
-    var cupo = (typeof CUPO_ELECTIVAS === 'number') ? CUPO_ELECTIVAS : 3;
-    var n = datos.electivas.length;
-    document.getElementById('electivas-cupo').textContent = n + ' de ' + cupo;
-    document.getElementById('btn-electiva').hidden = (n >= cupo);
-
-    if (!n) {
-      cont.appendChild(el('p', 'vacio',
-        'Todavía no agregaste ninguna. El plan pide ' + cupo + ' electivas de 3.º/4.º nivel.'));
-      return;
-    }
-    datos.electivas.forEach(function (m) { cont.appendChild(filaMateria(m)); });
   }
 
   // ---------------------------------------------------------------- mapa
@@ -564,7 +590,7 @@
     svg.textContent = '';
 
     var porNivel = [1, 2, 3, 4, 5].map(function (n) {
-      return PLAN_K23.filter(function (m) { return m.nivel === n && !anulada(m); });
+      return PLAN_K23.filter(function (m) { return m.nivel === n && !m.noCuenta; });
     });
     // Las electivas van en su propia columna: no tienen correlativas, pero son
     // parte del plan y tienen que verse en el mapa.
@@ -635,6 +661,7 @@
       if (enMapa === m.codigo) cls += ' is-sel';
       else if (cadena && !cadena[m.codigo]) cls += ' is-apagado';
       g.setAttribute('class', cls);
+      g.setAttribute('data-sit', situacionDe(m));
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
       g.setAttribute('aria-label', m.nombre + '. ' + ETIQUETA[estado] + (puede ? ', podés cursarla' : ''));
@@ -724,7 +751,7 @@
     }
     cont.appendChild(c1);
 
-    var luego = C.dependientes(m.codigo, todas());
+    var luego = C.dependientes(m.codigo, todas()).filter(function (h) { return !h.noCuenta; });
     cont.appendChild(el('h3', 'ghead', 'Destraba'));
     var c2 = el('div', 'card');
     if (!luego.length) {
@@ -763,7 +790,7 @@
     b.appendChild(id);
 
     var der = el('span', 'mat__der');
-    der.appendChild(chip(estadoDe(m.codigo), puedeCursar(m)));
+    der.appendChild(chip(m));
     b.appendChild(der);
 
     b.addEventListener('click', function () { elegirEnMapa(m.codigo); });
@@ -773,17 +800,19 @@
 
   // ------------------------------------------------------------ secciones
 
-  var VISTAS = ['plan', 'correlativas', 'ajustes', 'simulador', 'critico', 'impacto',
-                'evolucion', 'proyeccion', 'progreso'];
+  var VISTAS = ['plan', 'correlativas', 'ajustes', 'horarios', 'simulador', 'critico', 'impacto',
+                'evolucion', 'proyeccion', 'progreso', 'planificador'];
   // Las herramientas no son pestañas: son pantallas a las que se entra desde
   // Plan y de las que se vuelve, como una vista empujada.
   var HERRAMIENTAS = {
+    horarios: 'Planificar mi cursada',
     progreso: 'Progreso de la carrera',
     simulador: 'Simulador de inscripción',
     critico: 'Camino crítico',
     impacto: 'Ordenar por impacto',
     evolucion: 'Evolución del peso académico',
-    proyeccion: 'Proyección de egreso'
+    proyeccion: 'Proyección de egreso',
+    planificador: 'Planificador de cursada'
   };
 
   function irA(cual) {
@@ -802,12 +831,14 @@
       esHerramienta ? HERRAMIENTAS[cual] : 'Plan K23';
 
     if (cual === 'correlativas') { pintarMapa(); pintarDetalle(); }
+    else if (cual === 'horarios') pintarHorarios();
     else if (cual === 'simulador') pintarSimulador();
     else if (cual === 'critico') pintarCritico();
     else if (cual === 'impacto') pintarImpacto();
     else if (cual === 'evolucion') pintarEvolucion();
     else if (cual === 'proyeccion') pintarProyeccion();
     else if (cual === 'progreso') pintarProgreso();
+    else if (cual === 'planificador') pintarPlanificador();
 
     window.scrollTo(0, 0);
   }
@@ -816,8 +847,8 @@
     reindexar();
     pintarResumen();
     pintarNiveles();
-    pintarElectivas();
     if (seccion === 'correlativas') { pintarMapa(); pintarDetalle(); }
+    if (seccion === 'horarios') pintarHorarios();
   }
 
   // -------------------------------------------------------------- archivo
@@ -842,7 +873,8 @@
         datos = {
           materias: d.materias,
           electivas: d.electivas || [],
-          ajustes: Object.assign(C.ajustesVacios(), d.ajustes || {})
+          ajustes: Object.assign(C.ajustesVacios(), d.ajustes || {}),
+          horarios: normalizarHorarios(d.horarios)
         };
         abierta = null; enMapa = null;
         guardar();
@@ -929,10 +961,15 @@
     id.appendChild(el('span', 'sim__nom', m.nombre));
     var meta = el('span', 'sim__meta');
     meta.appendChild(punto(puedeCursar(m) ? 'var(--accent)' : colorDe(estado)));
+    // Una regularizada no se vuelve a cursar: no ocupa horas, sólo hay que
+    // rendirle el final. Anunciarle una carga horaria sería mentir.
+    var esFinal = estado === 'regularizada';
     meta.appendChild(el('span', null,
       (m.nivel ? 'Nivel ' + m.nivel : 'Electiva') +
-      (m.duracion ? ' · ' + (m.duracion === 'anual' ? 'anual' : 'cuatrimestral') : '') + ' · ' +
-      (puedeCursar(m) ? 'podés cursarla' : ETIQUETA[estado].toLowerCase())));
+      (m.duracion ? ' · ' + (m.duracion === 'anual' ? 'anual' : 'cuatrimestral') : '') +
+      (esFinal ? ' · sólo rendir el final, no ocupa horas'
+               : ' · ' + horasDe(m) + ' hs · ' +
+                 (puedeCursar(m) ? 'podés cursarla' : ETIQUETA[estado].toLowerCase()))));
     id.appendChild(meta);
     fila.appendChild(id);
     return fila;
@@ -943,10 +980,13 @@
     lista.textContent = '';
 
     var enCurso = activas().filter(function (m) { return estadoDe(m.codigo) === 'cursando'; });
+    // Las regularizadas van aparte: no te podés anotar a algo que ya cursaste.
+    // Lo que se simula ahí es aprobar el final, que es otra cosa.
+    var adeudadas = activas().filter(function (m) { return estadoDe(m.codigo) === 'regularizada'; });
     var libres = activas().filter(function (m) {
-      return verTodas
-        ? (!C.APROBADAS[estadoDe(m.codigo)] && estadoDe(m.codigo) !== 'cursando')
-        : puedeCursar(m);
+      var e = estadoDe(m.codigo);
+      if (C.APROBADAS[e] || e === 'cursando' || e === 'regularizada') return false;
+      return verTodas ? true : puedeCursar(m);
     });
 
     // Lo que ya estás cursando termina este ciclo, así que entra marcado: la
@@ -958,7 +998,7 @@
     }
 
     document.getElementById('sim-ayuda').textContent = verTodas
-      ? 'Todas las materias que todavía no aprobaste. Las que no podés cursar quedan marcadas.'
+      ? 'Todo lo que todavía no aprobaste, puedas cursarlo o no. Cada fila dice en qué estado está.'
       : 'Lo que estás cursando ya viene marcado. Sumá las que pensás anotarte.';
 
     var ordenar = function (a, b) { return (a.nivel || 9) - (b.nivel || 9); };
@@ -968,12 +1008,18 @@
       enCurso.sort(ordenar).forEach(function (m) { lista.appendChild(filaSim(m)); });
     }
 
+    if (adeudadas.length) {
+      lista.appendChild(el('p', 'sim__grupo', 'Ya las cursaste: sólo te falta el final'));
+      adeudadas.sort(ordenar).forEach(function (m) { lista.appendChild(filaSim(m)); });
+    }
+
     if (libres.length) {
-      lista.appendChild(el('p', 'sim__grupo', enCurso.length ? 'Te podés anotar a' : 'Podés anotarte a'));
+      lista.appendChild(el('p', 'sim__grupo',
+        verTodas ? 'El resto del plan' : (enCurso.length ? 'Te podés anotar a' : 'Podés anotarte a')));
       libres.sort(ordenar).forEach(function (m) { lista.appendChild(filaSim(m)); });
     }
 
-    if (!enCurso.length && !libres.length) {
+    if (!enCurso.length && !adeudadas.length && !libres.length) {
       lista.appendChild(el('p', 'vacio', verTodas
         ? 'Ya aprobaste todo el plan.'
         : 'No hay ninguna materia habilitada con tu estado actual.'));
@@ -1008,12 +1054,29 @@
 
     var s = C.simular(activas(), datos, datos.ajustes, elegidas, new Date());
 
+    // Rendir un final no ocupa horas de cursada: la materia ya la cursaste.
+    var elegidasM = elegidas.map(function (id) { return indice[id]; });
+    var finales = elegidasM.filter(function (m) { return estadoDe(m.codigo) === 'regularizada'; });
+    var horas = sumaHoras(elegidasM.filter(function (m) {
+      return estadoDe(m.codigo) !== 'regularizada';
+    }));
+
     var v = el('div', 'veredicto');
     v.dataset.ok = s.viable ? '1' : '0';
     v.appendChild(el('b', null, s.viable ? '✓ Combinación viable' : '⚠ Esta combinación no cierra'));
     v.appendChild(el('span', null, ' · ' + elegidas.length +
-      (elegidas.length === 1 ? ' materia' : ' materias')));
+      (elegidas.length === 1 ? ' materia' : ' materias') + ' · ' + hs(horas)));
     caja.appendChild(v);
+
+    caja.appendChild(lecturaCarga(horas));
+
+    if (finales.length) {
+      caja.appendChild(el('p', 'sim__alerta', finales.length === 1
+        ? 'Una de las marcadas es un final que ya cursaste (' + finales[0].nombre +
+          '): no suma horas de cursada, sólo hay que rendirlo.'
+        : finales.length + ' de las marcadas son finales que ya cursaste: no suman horas de ' +
+          'cursada, sólo hay que rendirlos.'));
+    }
 
     if (s.noHabilitadas.length) {
       var a1 = el('p', 'sim__alerta');
@@ -1136,6 +1199,12 @@
     if (estado === 'cursando') {
       texto = '. Es el primer eslabón de la cadena y ya la estás cursando: aprobarla este ' +
               'cuatrimestre es lo que más te acorta la carrera.';
+    } else if (estado === 'regularizada') {
+      // Una regularizada no es "cursable" (ya la cursaste), pero sigue trabando
+      // la cadena: lo que falta es el final, y rendirlo no cuesta cuatrimestres.
+      texto = '. Es el primer eslabón de la cadena y ya la cursaste: lo que traba es el final. ' +
+              'Rendirlo no te cuesta un cuatrimestre de cursada, pero hasta que no lo apruebes ' +
+              'no arranca nada de lo que viene atrás.';
     } else if (puedeCursar(primera)) {
       texto = '. Es el primer eslabón de la cadena y ya la podés cursar. Cada cuatrimestre que ' +
               'la postergues es un cuatrimestre más de carrera, por más materias que apruebes ' +
@@ -1375,6 +1444,201 @@
     }
   }
 
+  // ------------------------------------------------------- planificador
+
+  // Cuánto pesa un año del plan cursado al día, medido de las dos maneras. Sale
+  // de los datos, no de números inventados: una anual ocupa los dos
+  // cuatrimestres del año, y las cuatrimestrales del nivel se reparten entre los
+  // dos. Es contra esto que se lee si un cuatrimestre está liviano o cargado.
+  var AL_DIA = (function () {
+    var horas = 0, materias = 0;
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      var d = PLAN_K23.filter(function (m) { return m.nivel === n && !m.noCuenta; });
+      var anuales = d.filter(function (m) { return m.duracion === 'anual'; });
+      var cuatri = d.filter(function (m) { return m.duracion !== 'anual'; });
+      horas += sumaHoras(anuales) + sumaHoras(cuatri) / 2;
+      materias += anuales.length + cuatri.length / 2;
+    });
+    return { horas: Math.round(horas / 5), materias: Math.round(materias / 5) };
+  })();
+
+  function lecturaCarga(horas) {
+    var p = el('p', 'sim__alerta');
+    var ref = AL_DIA.horas, t;
+    if (!horas) t = 'Sin carga horaria.';
+    else if (horas <= ref * 0.6) t = 'Es un cuatrimestre liviano: vas por debajo del ritmo del plan.';
+    else if (horas <= ref) t = 'Es la carga de un cuatrimestre al día con el plan.';
+    else if (horas <= ref * 1.3) t = 'Es un cuatrimestre cargado: estás por encima del ritmo del plan.';
+    else t = 'Es una carga muy alta: bastante más que un año del plan al día.';
+    p.appendChild(el('b', null, t + ' '));
+    p.appendChild(document.createTextNode(
+      'De referencia, un año del plan cursado al día son unas ' + ref + ' hs semanales.'));
+    return p;
+  }
+
+  // Las electivas que todavía no elegiste son materias reales de la carrera:
+  // ocupan un cuatrimestre y horas igual que el resto. Entran como marcadores
+  // sin correlativas, así que el planificador las usa de relleno.
+  function materiasParaPlan() {
+    var base = activas();
+    var faltan = totalCarrera() - base.length;
+    for (var i = 0; i < faltan; i++) {
+      base.push({ codigo: 'PLAN:EL' + i, nombre: 'Electiva a elegir', nivel: null,
+                  duracion: 'cuatri', correlativas: [], porElegir: true });
+    }
+    return base;
+  }
+
+  function nombreCuatri(c) {
+    return (c.cuatri === 1 ? '1.º' : '2.º') + ' cuatrimestre de ' + c.anio;
+  }
+
+  // `marca` distingue las tres procedencias de una fila: 'sigue' (anual que
+  // viene del cuatrimestre anterior), 'cursando' (ya la estás cursando, no la
+  // eligió el planificador) y null (la puso el plan).
+  function filaPlan(m, marca) {
+    var fila = el('div', 'row');
+    var id = el('span', 'row__label');
+    id.appendChild(el('span', 'sim__nom', m.nombre));
+    var meta = el('span', 'sim__meta');
+    meta.appendChild(punto(
+      marca === 'cursando' ? 'var(--violeta)'
+        : (marca === 'sigue' || m.porElegir) ? 'var(--label-3)' : 'var(--accent)'));
+    meta.appendChild(el('span', null,
+      (m.nivel ? 'Nivel ' + m.nivel : 'Electiva') + ' · ' +
+      (m.duracion === 'anual' ? 'anual' : 'cuatrimestral') + ' · ' + horasDe(m) + ' hs' +
+      (marca === 'sigue' ? ' · sigue del cuatrimestre anterior' : '') +
+      (marca === 'cursando' ? ' · ya la estás cursando' : '')));
+    id.appendChild(meta);
+    fila.appendChild(id);
+    return fila;
+  }
+
+  // El cupo del cuatrimestre se puede medir en horas o en materias. Cada modo
+  // recuerda su propio valor, así que cambiar de uno a otro y volver no te
+  // pisa lo que habías elegido.
+  var planModo = 'horas';
+  var PLAN_ESCALA = {
+    horas:    { min: 6, max: 36, paso: 2, valor: 24, campo: 'Horas semanales que puedo cursar' },
+    materias: { min: 1, max: 8,  paso: 1, valor: 5,  campo: 'Materias por cuatrimestre' }
+  };
+
+  function cupo(n) { return n + (n === 1 ? ' materia' : ' materias'); }
+
+  function pintarPlanificador() {
+    var esc = PLAN_ESCALA[planModo];
+    var slider = document.getElementById('plan-tope');
+    var tope = parseInt(slider.value, 10) || esc.valor;
+    esc.valor = tope;
+    document.getElementById('plan-tope-n').textContent = String(tope);
+    document.getElementById('plan-tope-lab').textContent = esc.campo;
+
+    document.getElementById('plan-referencia').textContent = planModo === 'horas'
+      ? 'Un año del plan cursado al día son unas ' + AL_DIA.horas + ' hs semanales. ' +
+        'El planificador nunca pone más de ' + tope + ' hs en un cuatrimestre.'
+      : 'Un año del plan cursado al día son unas ' + AL_DIA.materias + ' materias por ' +
+        'cuatrimestre. Una anual ocupa un lugar en los dos cuatrimestres del año, así que ' +
+        'sigue contando mientras dura.';
+
+    var opciones = { horasElectiva: HS_ELECTIVA };
+    if (planModo === 'horas') opciones.topeHoras = tope; else opciones.topeMaterias = tope;
+
+    var materias = materiasParaPlan();
+    var p = C.planificar(materias, estadoDe, opciones, new Date());
+
+    var caja = document.getElementById('plan-resultado');
+    var cont = document.getElementById('plan-cuatris');
+    caja.textContent = '';
+    cont.textContent = '';
+
+    if (!p.largo) {
+      caja.appendChild(el('p', 'vacio', 'Ya aprobaste todas las materias de la carrera.'));
+      document.getElementById('plan-supuestos').textContent = '';
+      return;
+    }
+
+    // Si algo no entró, no hay plan: no se puede prometer una fecha de egreso
+    // sobre un recorrido al que le faltan materias.
+    if (p.sinUbicar.length) {
+      var a = el('p', 'sim__alerta');
+      if (planModo === 'horas') {
+        // Distinguir las dos causas: unas no entran porque solas ya se pasan del
+        // tope; el resto queda trabado detrás de ellas por correlativa.
+        var noEntran = p.sinUbicar.filter(function (m) { return horasDe(m) > tope; });
+        var trabadas = p.sinUbicar.length - noEntran.length;
+        var minimo = materias.reduce(function (a2, m) { return Math.max(a2, horasDe(m)); }, 0);
+        a.appendChild(el('b', null, 'Con ' + tope + ' hs por cuatrimestre no hay plan posible. '));
+        a.appendChild(document.createTextNode(
+          (noEntran.length === 1 ? 'Esta materia sola ya se pasa' : 'Estas ' + noEntran.length + ' materias solas ya se pasan') +
+          ' del tope: ' +
+          noEntran.map(function (m) { return m.nombre + ' (' + horasDe(m) + ' hs)'; }).join(', ') + '.' +
+          (trabadas ? ' Y eso deja trabadas otras ' + trabadas + ' que las necesitan aprobadas.' : '') +
+          ' Para que la carrera cierre necesitás al menos ' + minimo + ' hs semanales.'));
+      } else {
+        a.appendChild(el('b', null, 'Con ' + cupo(tope) + ' por cuatrimestre no hay plan posible. '));
+        a.appendChild(document.createTextNode(p.sinUbicar.length +
+          ' materias quedaron sin ubicar. Subí el cupo.'));
+      }
+      caja.appendChild(a);
+      document.getElementById('plan-supuestos').textContent = '';
+      return;
+    }
+
+    var cifra = el('div', 'crit__cifra');
+    cifra.appendChild(el('span', 'crit__n num', String(p.largo)));
+    cifra.appendChild(el('span', 'crit__u', p.largo === 1 ? 'cuatrimestre' : 'cuatrimestres'));
+    caja.appendChild(cifra);
+
+    var e = el('p', 'crit__exp');
+    e.appendChild(document.createTextNode('Cursando hasta ' +
+      (planModo === 'horas' ? tope + ' hs semanales' : cupo(tope) + ' por cuatrimestre') +
+      ', terminás la carrera en el '));
+    e.appendChild(el('b', null, nombreCuatri(p.egreso)));
+    e.appendChild(document.createTextNode('. El cuatrimestre más cargado te queda en ' +
+      cupo(p.materiasPico) + ' y ' + p.horasPico + ' hs.'));
+    caja.appendChild(e);
+
+    p.cuatrimestres.forEach(function (c) {
+      var card = el('div', 'card plan__cuatri');
+
+      var cab = el('div', 'plan__cab');
+      cab.appendChild(el('span', 'plan__cab-t', nombreCuatri(c)));
+      cab.appendChild(el('span', 'plan__cab-h',
+        c.materias ? cupo(c.materias) + ' · ' + c.horas + ' hs' : 'sin cursada'));
+      card.appendChild(cab);
+
+      var barra = el('div', 'plan__barra');
+      var relleno = el('i');
+      relleno.style.width = Math.min(100, Math.round(
+        (planModo === 'horas' ? c.horas / tope : c.materias / tope) * 100)) + '%';
+      barra.appendChild(relleno);
+      card.appendChild(barra);
+
+      if (!c.nuevas.length && !c.sigue.length && !c.cursando.length) {
+        card.appendChild(el('p', 'plan__vacio',
+          'No podés arrancar nada nuevo: lo que queda son materias anuales, y una anual sólo ' +
+          'puede empezar en el primer cuatrimestre del año.'));
+      }
+      c.cursando.forEach(function (m) { card.appendChild(filaPlan(m, 'cursando')); });
+      c.sigue.forEach(function (m) { card.appendChild(filaPlan(m, 'sigue')); });
+      c.nuevas.forEach(function (m) { card.appendChild(filaPlan(m, null)); });
+
+      cont.appendChild(card);
+    });
+
+    document.getElementById('plan-supuestos').textContent =
+      'Supone que aprobás todo lo que cursás, en el mismo cuatrimestre en que lo cursás. Lo que ' +
+      'ya estás cursando ocupa el primer cuatrimestre con sus horas, y no habilita nada hasta ' +
+      'que ese cuatrimestre termina. Los finales que debés se rinden en las mesas del primer ' +
+      'cuatrimestre: hasta entonces esas materias siguen regularizadas, así que habilitan las ' +
+      'correlativas que piden regularizarlas pero no las que piden aprobarlas. Una materia anual ' +
+      'gasta sus horas en los dos cuatrimestres del año, ocupa un lugar en los dos, y sólo puede ' +
+      'empezar en el primero. Las electivas que todavía no elegiste entran como «Electiva a ' +
+      'elegir», estimadas en ' + HS_ELECTIVA + ' hs cada una. El orden lo decide cuánta carrera ' +
+      'cuelga detrás de cada materia, así que primero va lo que más te traba. Como el resto de ' +
+      'las herramientas, es de sólo lectura.';
+  }
+
 
   // ------------------------------------------------------------ progreso
   // La única pantalla con permiso para jugar: barra de casilleros, caminante,
@@ -1389,15 +1653,12 @@
     return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function materiasCarrera() {
-    return PLAN_K23.filter(function (m) { return !m.opcional; }).concat(datos.electivas);
-  }
-
-  // 37 obligatorias + 3 electivas de 3.º/4.º + 5 de 5.º = 45. Las electivas que
-  // faltan cargar entran igual al denominador: son parte de la carrera.
+  // 36 obligatorias + 3 electivas de 3.º/4.º + 4 de 5.º = 43. Las electivas que
+  // faltan cargar entran igual al denominador: son parte de la carrera. El
+  // Seminario Integrador y la PPS no: están en el plan, pero no son una materia
+  // más (ver `noCuenta` en plan.js).
   function totalCarrera() {
-    return PLAN_K23.filter(function (m) { return !m.opcional; }).length +
-           CUPO_ELECTIVAS + ELECTIVAS_NIVEL5;
+    return obligatoriasActivas().length + CUPO_ELECTIVAS + ELECTIVAS_NIVEL5;
   }
 
   function fraseProgreso(pct) {
@@ -1450,7 +1711,7 @@
   function festejar() {
     if (sinAnimaciones()) return;
     var cont = el('div', 'confeti-cont');
-    var colores = ['var(--verde)', 'var(--naranja)', 'var(--violeta)',
+    var colores = ['var(--verde)', 'var(--st-reg-bg)', 'var(--violeta)',
                    'var(--accent)', 'var(--amarillo)', 'var(--rojo)'];
     for (var i = 0; i < 90; i++) {
       var papel = el('i', 'confeti');
@@ -1472,7 +1733,7 @@
 
   function pintarProgreso() {
     progUltimoPct = 0;
-    var p = C.progresoCarrera(materiasCarrera(), estadoDe, totalCarrera());
+    var p = C.progresoCarrera(activas(), estadoDe, totalCarrera());
     var t = C.tituloIntermedio(PLAN_K23, estadoDe);
     pintarProgresoCarrera(p);
     pintarProgresoAnalista(t);
@@ -1500,9 +1761,11 @@
 
     caja.appendChild(el('p', 'prog__frase', fraseProgreso(p.porcentaje)));
 
-    var items = itemsDeTira(materiasCarrera());
+    // Los casilleros que sobran son las electivas que todavía no elegiste: las
+    // que falten del cupo de 3.º/4.º más las 4 de 5.º, que no están cargadas.
+    var items = itemsDeTira(activas());
     while (items.length < p.total) {
-      items.push({ nombre: 'Electiva de 5.º nivel', estado: 'sin-cursar', placeholder: true });
+      items.push({ nombre: 'Electiva', estado: 'sin-cursar', placeholder: true });
     }
     var armado = tiraTicks(items, false);
 
@@ -1539,7 +1802,7 @@
       s.appendChild(el('span', null, texto));
       meta.appendChild(s);
     };
-    if (p.enCurso) parte('var(--naranja)', p.enCurso + ' en curso');
+    if (p.enCurso) parte('var(--violeta)', p.enCurso + ' en curso');
     if (p.regularizadas) parte('var(--amarillo)',
       p.regularizadas + ' a un final de sumar');
     var sinEmpezar = p.pendientes - p.enCurso - p.regularizadas;
@@ -1572,8 +1835,8 @@
       'Estás a ' + n + (n === 1 ? ' materia' : ' materias')));
     caja.appendChild(el('p', 'sim__ayuda',
       'Pide aprobadas las ' + t.requeridas.length + ' materias de 1.º a 3.º nivel, incluido ' +
-      'el Seminario Integrador, que para este título no es opcional. Llevás ' +
-      t.aprobadas + ' de ' + t.requeridas.length + '.'));
+      'el Seminario Integrador: es el único lugar donde cuenta, porque para este título sí ' +
+      'hace falta. Llevás ' + t.aprobadas + ' de ' + t.requeridas.length + '.'));
 
     caja.appendChild(tiraTicks(itemsDeTira(t.requeridas), true).tira);
     caja.appendChild(detalleMaterias('Todavía te falta aprobar', t.faltan));
@@ -1694,8 +1957,8 @@
     abierta = m.codigo;
     irA('plan');
     pintarNiveles();
-    pintarElectivas();
-    var celdaSel = document.querySelector('.celda[data-id="' + m.codigo + '"], .mat[data-id="' + m.codigo + '"]');
+    var celdaSel = document.querySelector('.celda[data-id="' + m.codigo + '"]') ||
+                   document.querySelector('.edcard');
     if (celdaSel && celdaSel.scrollIntoView) celdaSel.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
@@ -1812,6 +2075,292 @@
              : 'Ninguno es urgente por correlativas.');
   }
 
+  // ------------------------------------------------------------ horarios
+  //
+  // Tres alternativas de cursada que se pintan a mano, con la grilla de la
+  // preinscripción: seis días y los bloques de cada turno. Cada alternativa es un
+  // mapa "día-turno-bloque" -> código de materia, así que dos materias no pueden
+  // ocupar el mismo bloque.
+
+  var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var TURNOS = [
+    { id: 'M', nombre: 'Mañana', bloques: 7 },
+    { id: 'T', nombre: 'Tarde', bloques: 7 },
+    { id: 'N', nombre: 'Noche', bloques: 6 }
+  ];
+  var COLORES_HORARIO = 12;
+  var altActiva = 0;
+  var pincel = null;        // materia que se está pintando
+  var trazo = null;         // arrastre en curso: { borrar, ultimo }
+  var clickDeMouse = false;
+
+  function normalizarHorarios(h) {
+    return [0, 1, 2].map(function (i) {
+      var origen = (h && h[i]) || {};
+      var limpio = {};
+      Object.keys(origen).forEach(function (k) {
+        if (/^[0-5]-[MTN]-[0-6]$/.test(k) && typeof origen[k] === 'string') limpio[k] = origen[k];
+      });
+      return limpio;
+    });
+  }
+
+  function quitarDeAlternativa(alt, codigo) {
+    Object.keys(alt).forEach(function (k) { if (alt[k] === codigo) delete alt[k]; });
+  }
+
+  function bloquesDe(alt, codigo) {
+    return Object.keys(alt).filter(function (k) { return alt[k] === codigo; }).length;
+  }
+
+  function siglaDe(m) {
+    if (m.sigla) return m.sigla;
+    return m.nombre.split(/\s+/).filter(function (p) { return p.length > 2; })
+      .map(function (p) { return p.charAt(0).toUpperCase(); }).join('').slice(0, 5);
+  }
+
+  // Lo que podés cursar, lo que estás cursando (una anual sigue ocupando
+  // horario) y lo que quedó pintado aunque ya no entre en esos dos grupos.
+  function gruposHorario() {
+    var puede = activas().filter(puedeCursar);
+    var cursando = activas().filter(function (m) { return estadoDe(m.codigo) === 'cursando'; });
+    var ya = {};
+    puede.concat(cursando).forEach(function (m) { ya[m.codigo] = 1; });
+    var otras = activas().filter(function (m) {
+      return !ya[m.codigo] && datos.horarios.some(function (alt) { return bloquesDe(alt, m.codigo); });
+    });
+    return [
+      { titulo: 'Podés cursar', materias: puede },
+      { titulo: 'Estás cursando', materias: cursando },
+      { titulo: 'Anotadas antes', materias: otras }
+    ];
+  }
+
+  function pintarHorarios() {
+    var grupos = gruposHorario();
+    var candidatas = grupos.reduce(function (a, g) { return a.concat(g.materias); }, []);
+    var color = {};
+    candidatas.forEach(function (m, i) { color[m.codigo] = String(i % COLORES_HORARIO); });
+    if (!color.hasOwnProperty(pincel)) pincel = candidatas.length ? candidatas[0].codigo : null;
+
+    pintarAlternativas();
+    pintarMaterias(grupos, color);
+    pintarSemana(color);
+    pintarPieHorario();
+  }
+
+  function pintarAlternativas() {
+    var cont = document.getElementById('hor-alts');
+    cont.textContent = '';
+    datos.horarios.forEach(function (alt, i) {
+      var n = Object.keys(alt).reduce(function (a, k) { a[alt[k]] = 1; return a; }, {});
+      var cuantas = Object.keys(n).length;
+      var b = el('button', 'hor__alt');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(i === altActiva));
+      b.appendChild(el('b', null, 'Alternativa ' + (i + 1)));
+      b.appendChild(el('span', null, cuantas === 0 ? 'Vacía'
+        : cuantas + (cuantas === 1 ? ' materia' : ' materias') + ' · ' + Object.keys(alt).length + (Object.keys(alt).length === 1 ? ' bloque' : ' bloques')));
+      b.addEventListener('click', function () {
+        altActiva = i;
+        avisarHorario('');
+        pintarHorarios();
+      });
+      cont.appendChild(b);
+    });
+  }
+
+  function pintarMaterias(grupos, color) {
+    var cont = document.getElementById('hor-materias');
+    cont.textContent = '';
+    var alt = datos.horarios[altActiva];
+
+    grupos.forEach(function (g) {
+      if (!g.materias.length) return;
+      cont.appendChild(el('p', 'hor__grupo', g.titulo));
+      g.materias.forEach(function (m) {
+        var n = bloquesDe(alt, m.codigo);
+        var b = el('button', 'hor__mat');
+        b.type = 'button';
+        b.dataset.id = m.codigo;
+        b.setAttribute('aria-pressed', String(pincel === m.codigo));
+        var muestra = el('i', 'hor__muestra');
+        muestra.dataset.c = color[m.codigo];
+        muestra.setAttribute('aria-hidden', 'true');
+        b.appendChild(muestra);
+        var txt = el('span', 'hor__txt');
+        txt.appendChild(el('span', 'hor__nom', m.nombre));
+        var detalle = siglaDe(m);
+        if (typeof m.horas === 'number') {
+          detalle += ' · ' + n + ' de ' + m.horas + ' bloques' + (n === m.horas ? ' ✓' : '');
+        } else {
+          detalle += ' · ' + n + (n === 1 ? ' bloque' : ' bloques');
+        }
+        txt.appendChild(el('span', 'hor__det', detalle));
+        b.appendChild(txt);
+        b.addEventListener('click', function () {
+          pincel = m.codigo;
+          avisarHorario('');
+          pintarHorarios();
+          var nuevo = document.querySelector('.hor__mat[data-id="' + m.codigo + '"]');
+          if (nuevo) nuevo.focus();
+        });
+        cont.appendChild(b);
+      });
+    });
+
+    if (!cont.firstChild) cont.appendChild(el('p', 'vacio', 'No hay materias para anotar con tu estado actual.'));
+    if (datos.electivas.length < CUPO_ELECTIVAS) {
+      var mas = el('button', 'edit__ir hor__mas', '+ Agregar una electiva');
+      mas.type = 'button';
+      mas.addEventListener('click', abrirElectiva);
+      cont.appendChild(mas);
+    }
+  }
+
+  function vestirBloque(b, color) {
+    var codigo = datos.horarios[altActiva][b.dataset.k];
+    var m = codigo && indice[codigo];
+    b.textContent = m ? siglaDe(m) : '';
+    if (m) b.dataset.c = color[codigo] || '0';
+    else delete b.dataset.c;
+    b.title = m ? m.nombre : '';
+    b.setAttribute('aria-label', b.dataset.lugar + ': ' + (m ? m.nombre : 'libre'));
+  }
+
+  // Pinta o borra un bloque según el trazo. Nunca pisa otra materia.
+  function aplicarBloque(b, borrar, color) {
+    var alt = datos.horarios[altActiva];
+    var k = b.dataset.k;
+    var ocupa = alt[k];
+    if (ocupa && ocupa !== pincel) {
+      avisarHorario('Ese bloque ya es de ' + (indice[ocupa] ? indice[ocupa].nombre : ocupa) +
+        '. Para liberarlo, elegí esa materia y hacé clic en el bloque.');
+      return;
+    }
+    avisarHorario('');
+    if (borrar) delete alt[k];
+    else if (pincel) alt[k] = pincel;
+    vestirBloque(b, color);
+  }
+
+  function cerrarTrazo() {
+    guardar();
+    pintarHorarios();
+  }
+
+  function pintarSemana(color) {
+    var tabla = document.getElementById('hor-semana');
+    tabla.textContent = '';
+
+    var thead = el('thead');
+    var f1 = el('tr');
+    f1.appendChild(el('td'));
+    var f2 = el('tr');
+    f2.appendChild(el('td'));
+    TURNOS.forEach(function (t) {
+      var th = el('th', 'hor__turno', t.nombre);
+      th.colSpan = t.bloques;
+      th.scope = 'colgroup';
+      f1.appendChild(th);
+      for (var i = 0; i < t.bloques; i++) {
+        f2.appendChild(el('th', 'hor__num' + (i === 0 ? ' hor__corte' : ''), String(i)));
+      }
+    });
+    thead.appendChild(f1);
+    thead.appendChild(f2);
+    tabla.appendChild(thead);
+
+    var tbody = el('tbody');
+    DIAS.forEach(function (dia, d) {
+      var tr = el('tr');
+      var th = el('th', 'hor__dia', dia);
+      th.scope = 'row';
+      tr.appendChild(th);
+      TURNOS.forEach(function (t) {
+        for (var i = 0; i < t.bloques; i++) {
+          var td = el('td', i === 0 ? 'hor__corte' : '');
+          var b = el('button', 'hor__bloque');
+          b.type = 'button';
+          b.dataset.k = d + '-' + t.id + '-' + i;
+          b.dataset.lugar = dia + ', ' + t.nombre.toLowerCase() + ', bloque ' + i;
+          vestirBloque(b, color);
+          engancharBloque(b, color);
+          td.appendChild(b);
+          tr.appendChild(td);
+        }
+      });
+      tbody.appendChild(tr);
+    });
+    tabla.appendChild(tbody);
+  }
+
+  function engancharBloque(b, color) {
+    // Con mouse se puede arrastrar. En pantalla táctil sólo vale el toque, para
+    // que deslizar la grilla no la pinte sin querer.
+    b.addEventListener('pointerdown', function (ev) {
+      clickDeMouse = ev.pointerType === 'mouse';
+      if (!clickDeMouse || ev.button !== 0) return;
+      ev.preventDefault();
+      trazo = { borrar: datos.horarios[altActiva][b.dataset.k] === pincel, ultimo: b };
+      aplicarBloque(b, trazo.borrar, color);
+    });
+    b.addEventListener('pointerenter', function () {
+      if (!trazo) return;
+      // Un arrastre rápido saltea celdas: si sigue en la misma fila, se
+      // completa el tramo desde la última.
+      var fila = Array.prototype.slice.call(b.closest('tr').querySelectorAll('.hor__bloque'));
+      var desde = fila.indexOf(trazo.ultimo), hasta = fila.indexOf(b);
+      if (desde < 0) desde = hasta;
+      var paso = hasta >= desde ? 1 : -1;
+      for (var i = desde; i !== hasta + paso; i += paso) aplicarBloque(fila[i], trazo.borrar, color);
+      trazo.ultimo = b;
+    });
+    b.addEventListener('click', function (ev) {
+      if (clickDeMouse && ev.detail) return;
+      var k = b.dataset.k;
+      aplicarBloque(b, datos.horarios[altActiva][k] === pincel, color);
+      cerrarTrazo();
+      var nuevo = document.querySelector('.hor__bloque[data-k="' + k + '"]');
+      if (nuevo) nuevo.focus({ preventScroll: true });
+    });
+  }
+
+  function avisarHorario(texto) {
+    document.getElementById('hor-aviso').textContent = texto;
+  }
+
+  function pintarPieHorario() {
+    var alt = datos.horarios[altActiva];
+    var m = pincel && indice[pincel];
+    var quitar = document.getElementById('hor-quitar');
+    quitar.hidden = !(m && bloquesDe(alt, pincel));
+    quitar.textContent = m ? 'Quitar ' + m.nombre : '';
+    document.getElementById('hor-vaciar').hidden = !Object.keys(alt).length;
+  }
+
+  function iniciarHorarios() {
+    var semana = document.getElementById('hor-semana');
+    var scroll = semana.parentNode;
+    window.addEventListener('pointerup', function () {
+      if (!trazo) return;
+      trazo = null;
+      var x = scroll.scrollLeft;
+      cerrarTrazo();
+      scroll.scrollLeft = x;
+    });
+    document.getElementById('hor-quitar').addEventListener('click', function () {
+      quitarDeAlternativa(datos.horarios[altActiva], pincel);
+      cerrarTrazo();
+    });
+    document.getElementById('hor-vaciar').addEventListener('click', function () {
+      if (!window.confirm('¿Vaciar la Alternativa ' + (altActiva + 1) + '?')) return;
+      datos.horarios[altActiva] = {};
+      cerrarTrazo();
+    });
+  }
+
   // ------------------------------------------------------------- arranque
 
   function iniciar() {
@@ -1819,12 +2368,13 @@
     ultimoGuardado = JSON.stringify(datos, null, 2);
     reindexar();
 
-    var tema = 'auto';
-    try { tema = localStorage.getItem(CLAVE_TEMA) || 'auto'; } catch (e) { /* sin persistencia */ }
+    var tema = 'claro';
+    try { tema = localStorage.getItem(CLAVE_TEMA) || 'claro'; } catch (e) { /* sin persistencia */ }
     aplicarTema(tema);
 
     pintarAjustes();
     pintarTodo();
+    iniciarHorarios();
 
     ['plan', 'correlativas', 'ajustes'].forEach(function (s) {
       document.getElementById('tab-' + s).addEventListener('click', function () { irA(s); });
@@ -1840,7 +2390,6 @@
       var yaEstaba = abierta === b.dataset.id;
       abierta = yaEstaba ? null : b.dataset.id;
       pintarNiveles();
-      pintarElectivas();
       if (!yaEstaba) {
         var ed = document.querySelector('.edcard');
         if (ed && ed.scrollIntoView) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1897,6 +2446,22 @@
       setTimeout(function () { window.print(); }, 60);
     });
     document.getElementById('proy-ritmo').addEventListener('input', pintarProyeccion);
+    document.getElementById('plan-tope').addEventListener('input', pintarPlanificador);
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#plan-modo .seg__btn'), function (b) {
+        b.addEventListener('click', function () {
+          planModo = b.dataset.modo;
+          Array.prototype.forEach.call(
+            document.querySelectorAll('#plan-modo .seg__btn'), function (o) {
+              o.setAttribute('aria-checked', String(o.dataset.modo === planModo));
+            });
+          // El slider cambia de escala: cada modo tiene su rango y su valor.
+          var esc = PLAN_ESCALA[planModo];
+          var s = document.getElementById('plan-tope');
+          s.min = esc.min; s.max = esc.max; s.step = esc.paso; s.value = esc.valor;
+          pintarPlanificador();
+        });
+      });
 
     var bInp = document.getElementById('buscador-inp');
     bInp.addEventListener('input', function () { busSel = 0; pintarBuscador(); });
@@ -1933,14 +2498,13 @@
     });
     document.getElementById('btn-reiniciar').addEventListener('click', function () {
       if (!window.confirm('Esto borra todas las materias, electivas y ajustes que cargaste. ¿Seguro?')) return;
-      datos = { materias: {}, electivas: [], ajustes: C.ajustesVacios() };
+      datos = { materias: {}, electivas: [], ajustes: C.ajustesVacios(), horarios: normalizarHorarios() };
       abierta = null; enMapa = null;
       guardar();
       pintarAjustes();
       pintarTodo();
     });
 
-    document.getElementById('btn-electiva').addEventListener('click', abrirElectiva);
     document.getElementById('modal-electiva').addEventListener('close', function () {
       if (this.returnValue === 'ok') agregarElectiva();
     });

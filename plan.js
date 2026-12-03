@@ -10,9 +10,12 @@
  * Estadistica, Ingles II, Redes de Datos, Ciencia de Datos, Ingenieria y
  * Sociedad) y no declaraba todos los requisitos de tipo APROBAR.
  *
- * `opcional: true` marca lo que no hace falta para el titulo de grado (hoy solo
- * el Seminario Integrador, obligatorio unicamente para el titulo intermedio).
- * No entra en el total de materias del plan.
+ * `noCuenta: true` marca lo que esta en el plan pero NO es una materia mas:
+ *   - Seminario Integrador: solo hace falta para el titulo intermedio.
+ *   - Practica Profesional Supervisada: actividad curricular sin carga horaria.
+ * Se siguen viendo en la grilla por nivel para saber que existen, pero quedan
+ * fuera de todo conteo: ni del total de la carrera, ni del peso academico, ni
+ * del camino critico. `motivoNoCuenta` es lo que la app explica al abrirlas.
  */
 
 var PLAN_K23 = [
@@ -57,7 +60,10 @@ var PLAN_K23 = [
   {codigo:"232030", nombre:"Base de Datos", sigla:"BD", nivel:3, duracion:"cuatri", horas:8, correlativas:[
     {de:"082025", tipo:"REGULARIZAR"}, {de:"232020", tipo:"REGULARIZAR"},
     {de:"232010", tipo:"APROBAR"}, {de:"082021", tipo:"APROBAR"}]},
-  {codigo:"SEM-INT", nombre:"Seminario Integrador", sigla:"SI", nivel:3, duracion:"cuatri", horas:8, opcional:true, correlativas:[
+  {codigo:"SEM-INT", nombre:"Seminario Integrador", sigla:"SI", nivel:3, duracion:"cuatri", horas:8,
+   noCuenta:true,
+   motivoNoCuenta:"Sólo hace falta para el título intermedio de Analista Universitario en Sistemas.",
+   correlativas:[
     {de:"232020", tipo:"REGULARIZAR"},
     {de:"232011", tipo:"APROBAR"}, {de:"082021", tipo:"APROBAR"},
     {de:"082025", tipo:"APROBAR"}, {de:"082026", tipo:"APROBAR"}]},
@@ -105,14 +111,17 @@ var PLAN_K23 = [
   {codigo:"232052", nombre:"Seguridad en los Sistemas de Información", sigla:"SSI", nivel:5, duracion:"cuatri", horas:6, correlativas:[
     {de:"232041", tipo:"REGULARIZAR"}, {de:"232045", tipo:"REGULARIZAR"},
     {de:"232031", tipo:"APROBAR"}, {de:"232032", tipo:"APROBAR"}]},
-  {codigo:"231699", nombre:"Práctica Profesional Supervisada", sigla:"PPS", nivel:5, duracion:"cuatri", horas:0, correlativas:[
+  {codigo:"231699", nombre:"Práctica Profesional Supervisada", sigla:"PPS", nivel:5, duracion:"cuatri", horas:0,
+   noCuenta:true,
+   motivoNoCuenta:"Es una actividad curricular sin carga horaria: hay que hacerla para recibirse, pero no es una asignatura.",
+   correlativas:[
     {de:"232040", tipo:"REGULARIZAR"}, {de:"232045", tipo:"REGULARIZAR"}, {de:"232041", tipo:"REGULARIZAR"},
     {de:"951603", tipo:"APROBAR"}, {de:"232031", tipo:"APROBAR"}, {de:"232034", tipo:"APROBAR"}]},
 ];
 
 /* Electivas.
  *
- * El plan pide 3 electivas de 3.º/4.º nivel y otras 5 de 5.º nivel. Las de 5.º
+ * El plan pide 3 electivas de 3.º/4.º nivel y otras 4 de 5.º nivel. Las de 5.º
  * todavia no estan cargadas porque no se sabe cuales son, asi que el cupo de
  * abajo cuenta solo las de 3.º/4.º.
  *
@@ -120,9 +129,14 @@ var PLAN_K23 = [
  */
 var CUPO_ELECTIVAS = 3;
 
-/* Las 5 electivas de 5.º nivel no se conocen todavia, pero cuentan igual en el
- * total de materias de la carrera: 37 obligatorias + 3 + 5 = 45. */
-var ELECTIVAS_NIVEL5 = 5;
+/* Las 4 electivas de 5.º nivel no se conocen todavia, pero cuentan igual en el
+ * total de materias de la carrera: 36 obligatorias + 3 + 4 = 43. */
+var ELECTIVAS_NIVEL5 = 4;
+
+/* SUPUESTO A CONFIRMAR: el listado de electivas no declara carga horaria, asi
+ * que el simulador y el planificador les asumen esto. Es lo unico del calculo
+ * de horas que no sale de la lamina oficial. */
+var HORAS_ELECTIVA = 4;
 
 var ELECTIVAS_K23 = [
   {codigo:"232063", nombre:"Experiencia de Usuario y Accesibilidad"},

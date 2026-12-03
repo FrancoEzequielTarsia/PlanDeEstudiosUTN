@@ -293,6 +293,165 @@
   }
 
 
+  // --- planificador -------------------------------------------------------
+
+  /* Cuando arranca el plan: el cuatrimestre que viene, que es el primero al que
+   * te podes anotar. Enero y febrero caen entre dos anios lectivos, asi que el
+   * proximo es el primero de este anio. */
+  function proximoCuatrimestre(ahora) {
+    var mes = ahora.getMonth();
+    if (mes <= 1) return { anio: ahora.getFullYear(), cuatri: 1 };
+    if (mes <= 6) return { anio: ahora.getFullYear(), cuatri: 2 };
+    return { anio: ahora.getFullYear() + 1, cuatri: 1 };
+  }
+
+  // 20 anios. Si un plan no cierra antes, es que no cierra.
+  var LIMITE_CUATRIS = 40;
+
+  /**
+   * Un plan de cursada, cuatrimestre por cuatrimestre, hasta recibirte.
+   *
+   * Une lo que hoy esta partido en tres herramientas: respeta las correlativas
+   * como el simulador, prioriza lo que mas traba como el camino critico, y
+   * termina en una fecha de egreso como la proyeccion. Lo que agrega es el QUE:
+   * que materias van en cada cuatrimestre y con cuanta carga horaria.
+   *
+   * Supuestos, todos declarados en pantalla:
+   *   - Lo que cursas en un cuatrimestre queda aprobado al terminarlo.
+   *   - Lo que YA estas cursando ocupa el primer cuatrimestre del plan, con sus
+   *     horas puestas. No habilita nada hasta que ese cuatrimestre termina: no
+   *     podes cursar una materia junto con su correlativa.
+   *   - Un final adeudado se rinde en las mesas del primer cuatrimestre. Hasta
+   *     entonces la materia sigue regularizada, asi que habilita las
+   *     correlativas de tipo REGULARIZAR pero NO las de tipo APROBAR. Rendir no
+   *     consume tiempo de cursada, pero traba igual.
+   *   - Una materia anual ocupa sus horas en los DOS cuatrimestres del anio y
+   *     solo puede arrancar en el primero.
+   *
+   * El cupo de cada cuatrimestre se puede fijar de dos maneras, y valen las dos
+   * a la vez si se pasan juntas: `opciones.topeHoras` (horas semanales) y
+   * `opciones.topeMaterias` (cuantas materias). Si no viene ninguna, se asumen
+   * 24 hs. `opciones.horasElectiva` es lo que se le asume a una materia sin
+   * `horas` declaradas.
+   *
+   * Lo que arrastras cuenta para los dos cupos: una anual que empezaste en el
+   * primer cuatrimestre te sigue ocupando horas y un lugar en el segundo.
+   */
+  function planificar(materias, estadoPorId, opciones, hoy) {
+    var o = opciones || {};
+    var topeHoras = (typeof o.topeHoras === 'number') ? Math.max(1, o.topeHoras) : Infinity;
+    var topeMaterias = (typeof o.topeMaterias === 'number') ? Math.max(1, o.topeMaterias) : Infinity;
+    if (topeHoras === Infinity && topeMaterias === Infinity) topeHoras = 24;
+    var horasElectiva = o.horasElectiva || 4;
+    function horasDe(m) {
+      return typeof m.horas === 'number' ? m.horas : horasElectiva;
+    }
+
+    var arranque = proximoCuatrimestre(hoy || new Date());
+    var anio = arranque.anio, cuatri = arranque.cuatri;
+
+    var aprobadas = {}, pendientes = [], enCurso = [], finales = [];
+    materias.forEach(function (m) {
+      var e = estadoPorId(m.codigo);
+      if (APROBADAS[e]) aprobadas[m.codigo] = 1;
+      else if (e === 'cursando') enCurso.push(m);
+      else if (e === 'regularizada') finales.push(m);
+      else pendientes.push(m);
+    });
+
+    // Ojo con esto, que es de donde salen los errores faciles: al arrancar, una
+    // regularizada NO es una aprobada y una que estas cursando no es nada
+    // todavia. `estadoPlan` devuelve el estado real hasta que el plan lo cambie,
+    // asi que una regularizada habilita las correlativas de tipo REGULARIZAR
+    // pero no las de tipo APROBAR, y una en curso no habilita ninguna.
+    function estadoPlan(id) { return aprobadas[id] ? 'aprobada' : estadoPorId(id); }
+
+    // La prioridad es estructural (no depende de como avance el plan), asi que
+    // se calcula una sola vez: primero lo que mas carrera tiene colgando atras.
+    // Las electivas no destraban nada, asi que caen al final y hacen de relleno.
+    var peso = {};
+    pendientes.forEach(function (m) {
+      peso[m.codigo] = {
+        detras: cuatrimestresDetras(m.codigo, materias, estadoPlan),
+        depende: descendientes(m.codigo, materias).length
+      };
+    });
+    function porPrioridad(a, b) {
+      var pa = peso[a.codigo], pb = peso[b.codigo];
+      return (pb.detras - pa.detras) || (pb.depende - pa.depende) ||
+             ((a.nivel || 9) - (b.nivel || 9)) ||
+             (a.nombre < b.nombre ? -1 : a.nombre > b.nombre ? 1 : 0);
+    }
+
+    var cuatrimestres = [], arrastre = [], vacios = 0, primera = true;
+
+    while ((pendientes.length || arrastre.length || (primera && enCurso.length)) &&
+           cuatrimestres.length < LIMITE_CUATRIS) {
+      var sigue = arrastre;   // anuales que vienen ocupando desde el cuatrimestre anterior
+      // Lo que ya estas cursando ocupa el primer cuatrimestre del plan: es lo
+      // que estas haciendo, con sus horas puestas. No se elige, ya esta elegido.
+      var cursando = primera ? enCurso : [];
+      var ocupado = sigue.concat(cursando);
+      var horas = ocupado.reduce(function (a, m) { return a + horasDe(m); }, 0);
+      var cuantas = ocupado.length;
+      var nuevas = [];
+
+      pendientes.slice().sort(porPrioridad).forEach(function (m) {
+        if (cuatri === 2 && m.duracion === 'anual') return;   // las anuales arrancan en el 1.º
+        if (faltantes(m, estadoPlan).length) return;
+        if (cuantas + 1 > topeMaterias) return;
+        if (horas + horasDe(m) > topeHoras) return;
+        horas += horasDe(m);
+        cuantas++;
+        nuevas.push(m);
+      });
+
+      nuevas.forEach(function (m) { pendientes.splice(pendientes.indexOf(m), 1); });
+      cuatrimestres.push({ anio: anio, cuatri: cuatri, nuevas: nuevas, sigue: sigue,
+                           cursando: cursando, horas: horas, materias: cuantas });
+
+      // Al cerrar: terminan las anuales arrastradas y las cuatrimestrales nuevas.
+      // Las anuales nuevas se arrastran al cuatrimestre que viene.
+      sigue.forEach(function (m) { aprobadas[m.codigo] = 1; });
+      arrastre = [];
+      nuevas.forEach(function (m) {
+        if (m.duracion === 'anual') arrastre.push(m);
+        else aprobadas[m.codigo] = 1;
+      });
+      if (primera) {
+        // Lo que estabas cursando termina, y los finales que debias se rinden en
+        // las mesas de este periodo. Recien desde el cuatrimestre que viene esas
+        // materias habilitan correlativas de tipo APROBAR.
+        cursando.forEach(function (m) { aprobadas[m.codigo] = 1; });
+        finales.forEach(function (m) { aprobadas[m.codigo] = 1; });
+        primera = false;
+      }
+
+      // Dos cuatrimestres seguidos sin poder arrancar nada: el plan no avanza
+      // mas (tipicamente, una materia que sola ya se pasa del tope de horas).
+      vacios = (nuevas.length || sigue.length || cursando.length) ? 0 : vacios + 1;
+      if (vacios >= 2) break;
+
+      if (cuatri === 1) cuatri = 2; else { cuatri = 1; anio++; }
+    }
+
+    function vacio(c) { return !c.nuevas.length && !c.sigue.length && !c.cursando.length; }
+    while (cuatrimestres.length && vacio(cuatrimestres[cuatrimestres.length - 1])) cuatrimestres.pop();
+
+    var ultimo = cuatrimestres[cuatrimestres.length - 1] || null;
+    return {
+      cuatrimestres: cuatrimestres,
+      largo: cuatrimestres.length,
+      // Finales adeudados al arrancar: no ocupan cursada, pero traban.
+      finales: finales,
+      // Lo que no entro en ningun cuatrimestre. Si hay algo aca, el plan miente.
+      sinUbicar: pendientes,
+      horasPico: cuatrimestres.reduce(function (a, c) { return Math.max(a, c.horas); }, 0),
+      materiasPico: cuatrimestres.reduce(function (a, c) { return Math.max(a, c.materias); }, 0),
+      egreso: ultimo ? { anio: ultimo.anio, cuatri: ultimo.cuatri } : null
+    };
+  }
+
   /**
    * Cuanto te destraba RENDIR el final de una materia que ya cursaste.
    *
@@ -401,7 +560,7 @@
    * Cuanto de la carrera esta hecho, contando materias.
    *
    * `total` viene de afuera: el plan pide mas electivas de las que la app
-   * conoce (las 5 de 5.º nivel no estan cargadas), asi que el denominador no
+   * conoce (las 4 de 5.º nivel no estan cargadas), asi que el denominador no
    * puede deducirse de `materias`.
    */
   function progresoCarrera(materias, estadoPorId, total) {
@@ -425,9 +584,10 @@
 
   /**
    * Titulo intermedio de Analista Universitario en Sistemas: todas las
-   * materias de 1.º a 3.º nivel aprobadas, incluido el Seminario Integrador
-   * (opcional para el grado, obligatorio para este titulo — por eso cuenta
-   * aunque hayas dicho que no lo vas a cursar).
+   * materias de 1.º a 3.º nivel aprobadas, incluido el Seminario Integrador.
+   * Es el unico calculo donde el Seminario participa: no cuenta como una
+   * materia mas de la carrera (`noCuenta`), pero para este titulo si hace
+   * falta. Por eso recibe el plan completo y no la lista filtrada.
    */
   function tituloIntermedio(materias, estadoPorId) {
     var requeridas = materias.filter(function (m) { return m.nivel && m.nivel <= 3; });
@@ -463,15 +623,31 @@
       };
     });
     seleccion.forEach(function (id) {
-      copia.materias[id] = { estado: 'aprobada', nota: null, anio: ciclo };
+      // Si la materia YA estaba regularizada, lo que se simula es rendir el
+      // final, no volver a cursarla: la cursada sigue siendo la del anio en que
+      // la regularizaste. Pisar ese anio con el ciclo actual la haria contar
+      // como MR_ciclo (regularizada en el ultimo ciclo), que es +5 que no te
+      // corresponde, y dejaria a `simular` diciendo 23 donde `impactoFinal` dice
+      // GANANCIA_PESO_FINAL = 18.
+      var previo = datos.materias[id];
+      var eraRegular = previo && estadoDe(previo) === 'regularizada' && previo.anio;
+      copia.materias[id] = {
+        estado: 'aprobada',
+        nota: previo ? previo.nota : null,
+        anio: eraRegular ? previo.anio : ciclo
+      };
     });
     var estadoSim = function (id) { return estadoDe(copia.materias[id]); };
 
-    // Materias elegidas que hoy no podes cursar. Las que ya estas cursando no
-    // cuentan como problema: justamente las vas a terminar este ciclo.
+    // Materias elegidas que hoy no podes cursar. Ojo: `puedeCursar` es falso
+    // tanto para lo que te falta una correlativa como para lo que YA cursaste,
+    // y son cosas distintas. Ni lo que estas cursando ni lo que regularizaste
+    // son un problema: en un caso lo estas terminando, en el otro solo falta
+    // rendir el final.
     var noHabilitadas = seleccion.filter(function (id) {
       if (!indice[id]) return false;
-      if (estadoBase(id) === 'cursando') return false;
+      var e = estadoBase(id);
+      if (e === 'cursando' || e === 'regularizada') return false;
       return !puedeCursar(indice[id], estadoBase);
     }).map(function (id) { return indice[id]; });
 
@@ -610,6 +786,8 @@
     prioridadFinal: prioridadFinal,
     GANANCIA_PESO_FINAL: GANANCIA_PESO_FINAL,
     caminoCritico: caminoCritico,
+    proximoCuatrimestre: proximoCuatrimestre,
+    planificar: planificar,
     progresoCarrera: progresoCarrera,
     tituloIntermedio: tituloIntermedio,
     historialPeso: historialPeso,

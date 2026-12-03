@@ -55,8 +55,36 @@ funciona sin conexión y sin credenciales.
 
 ### Alcance del plan
 
-- 37 materias obligatorias del plan K23, agrupadas en 5 niveles.
+- **La carrera son 43 materias**: 36 obligatorias + 3 electivas de 3º/4º nivel + 4 electivas
+  de 5º nivel.
+- El plan cargado (`PLAN_K23`) tiene 38 entradas: las 36 obligatorias más dos que están en el
+  plan pero **no cuentan como una materia más** (`noCuenta: true`):
+  - *Seminario Integrador*: sólo hace falta para el título intermedio de Analista
+    Universitario en Sistemas. Es el único cálculo donde participa.
+  - *Práctica Profesional Supervisada*: actividad curricular sin carga horaria, no una
+    asignatura. Hay que hacerla para recibirse, pero no es una materia.
+  Las dos se siguen viendo en la grilla por nivel y se les puede cargar el estado, pero quedan
+  fuera del total, del peso académico, del camino crítico, del mapa y de las herramientas.
 - Electivas de 3º/4º nivel: el usuario elige cuáles cursa; cuentan como materias aprobadas.
+- Electivas de 5º nivel: son 4, todavía no se sabe cuáles. Entran al denominador igual
+  (`ELECTIVAS_NIVEL5`), pero no se pueden cargar una por una.
+
+### Carga horaria
+
+Cada materia declara sus horas semanales de cursada (`horas` en `plan.js`, de la lámina
+oficial). Una **anual** las ocupa en los **dos** cuatrimestres del año; una cuatrimestral,
+en uno solo. El simulador suma la carga del combo elegido y el planificador nunca se pasa
+del tope que fije el usuario.
+
+Referencia de lectura: un año del plan cursado al día son ~27 hs semanales o ~5 materias por
+cuatrimestre (promedio de los cinco niveles, calculado de los datos, no fijado a mano).
+
+El planificador acepta el cupo de las dos maneras — horas semanales o cantidad de materias — y
+si se le pasan las dos, manda la que primero se llena.
+
+**Supuesto abierto:** las electivas no declaran carga horaria en el listado, así que se les
+asume `HORAS_ELECTIVA` (hoy 4 hs). Es el único número del cálculo de horas que no sale de la
+lámina — falta confirmarlo.
 - **Los niveles se toman de SIGA, no del PDF de correlativas.** El mapa de Franja Morada
   dibuja *Análisis Numérico* y *Ciencia de Datos* en la columna 4º, pero SIGA los ubica en
   Nivel 3 y Nivel 5. Manda SIGA.

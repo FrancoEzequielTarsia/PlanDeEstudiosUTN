@@ -22,39 +22,38 @@ Gramática que se toma de ahí, y se respeta entera:
 - **Filas, no tarjetas sueltas.** Dentro de un grupo, cada elemento es una fila de alto cómodo:
   etiqueta a la izquierda, valor a la derecha, separador de un pixel entre filas que **no llega
   al borde izquierdo** (arranca alineado con el texto).
-- **Un solo color de acento.** El azul del sistema. Todo lo demás es neutro, salvo los colores
-  de estado, que son semánticos.
+- **El color significa situación.** El cromo de la app es neutro con un acento azul; el color
+  fuerte queda para decir en qué situación está cada materia.
 - **Control segmentado** para cambiar de sección: una pista gris con la pestaña activa elevada.
 - **Sin sombras decorativas.** La única elevación real es la del segmento activo y la del panel
   emergente.
 
 ## Claro y oscuro
 
-Ambos son ciudadanos de primera. El tema se elige en Ajustes entre **Automático, Claro y
-Oscuro**, se guarda, y por defecto sigue al sistema. Ningún color se escribe suelto en una regla:
-todos salen de variables que cambian con el tema.
+Los dos son ciudadanos de primera, pero **el predeterminado es Claro**, por pedido del usuario.
+En Ajustes se elige entre Automático, Claro y Oscuro, y se guarda. Ningún color se escribe suelto
+en una regla: todos salen de variables que cambian con el tema.
 
-## Color: el estado es lo único que lleva color
+## Color: la materia entera se pinta según su situación
 
-En vez de una leyenda que hay que estudiar, cada fila **dice su estado con todas las letras** y
-lo acompaña con un punto de color. Al escribirlo en cada fila, la leyenda deja de existir: no
-hay nada que memorizar.
+El usuario pidió algo colorido y cómodo de leer, con el CIU Guaraní como referencia, y que dé
+satisfacción ver el avance. Celdas, electivas, chips, opciones del editor y nodos del mapa se
+rellenan con el color de la situación.
 
-La escala va del gris al verde, siguiendo el avance de la materia:
-
-| Estado | Color | Qué significa |
+| Situación | Color | Texto en la tarjeta |
 |---|---|---|
-| Sin cursar | gris | Todavía no la empezaste. |
-| Cursando | naranja | En curso. |
-| Regularizada | verde | Materia aprobada. |
-| Promocionada | violeta | Aprobada por promoción. |
-| Abandonada | rojo | La dejaste. |
+| Aprobada / Promocionada | verde | ✓ y el nombre del estado |
+| Regularizada | amarillo | Regularizada · debés el final |
+| Cursando | violeta | Cursando |
+| Podés cursarla | azul | Podés cursarla |
+| Sin cursar y bloqueada | gris | candado y cuántas correlativas faltan |
+| Abandonada y no recursable | rojo | Abandonada |
 
-Y una única condición derivada: **Podés cursarla**, en el azul de acento, sobre las materias sin
-cursar cuyas correlativas ya están cumplidas. Es la respuesta a la pregunta que trae al usuario
-a la app, así que se gana el color de acento.
+Sin naranja: el usuario lo descartó. Seminario Integrador y PPS no se muestran en la grilla ni
+en el detalle de correlativas, por pedido del usuario; se cargan desde el buscador (Ctrl+K).
 
-Ningún estado se distingue sólo por color: el nombre del estado está escrito siempre.
+Ningún estado se distingue sólo por color: la situación está escrita siempre. Los pares fondo y
+texto (`--st-*-bg` / `--st-*-fg`) mantienen contraste AA.
 
 ## Tipografía
 
@@ -66,15 +65,16 @@ pie, 15px para valores secundarios. Los números que se comparan llevan cifras t
 
 Tres secciones, cambiadas por el control segmentado:
 
-1. **Plan** — el resumen del cálculo oficial arriba, y después las materias en una **grilla de
-   cinco columnas, una por nivel**. La grilla es la vista que el usuario pidió explícitamente:
+1. **Plan** — **las materias primero**, en una **grilla de seis columnas: una por nivel y una de
+   electivas**, con todas las celdas del mismo tamaño; debajo el resumen del cálculo oficial y las
+   herramientas. La grilla es la vista que el usuario pidió explícitamente:
    deja ver la carrera entera de un vistazo y comparar niveles entre sí, cosa que una lista
-   vertical larga no permite. Cada celda dice nombre, código y estado escrito.
+   vertical larga no permite. Cada celda dice nombre, situación escrita y nota.
 
    Al tocar una materia, el editor aparece **debajo de la grilla, siempre en el mismo lugar**.
    No es un modal ni un panel lateral: así se puede ir tocando materia tras materia sin abrir ni
    cerrar nada, que es como se carga un cuatrimestre. La celda abierta se marca con un anillo
-   completo del color de acento, nunca con una franja lateral.
+   completo en el color del texto, nunca con una franja lateral.
 2. **Correlativas** — sección propia. Arriba el mapa completo del plan; abajo, al elegir una
    materia, el detalle enfocado de su cadena. Esta sección es **más ancha que el resto de la
    app** porque los cinco niveles tienen que entrar a la vez: un mapa que obliga a scrollear
@@ -96,31 +96,28 @@ ser el de la herramienta.
 Es exactamente la navegación por *push* de la referencia: no ensucian el nivel superior (siguen
 siendo tres secciones, no seis) y no abren ventanas del navegador. Reglas que se derivan:
 
-- Son de **sólo lectura**: calculan sobre los datos y nunca los escriben. Por eso no hay estado
-  que sincronizar ni conflictos posibles.
+- Son de **sólo lectura**: calculan sobre los datos y nunca los escriben. La excepción es
+  **Planificar mi cursada**, que guarda tres alternativas de horarios pintadas a mano sobre la
+  grilla de la preinscripción del SIU. Dos materias nunca ocupan el mismo bloque, y cada bloque
+  lleva la sigla escrita además del color.
 - El estado de la herramienta (qué materias marcaste en el simulador) es efímero y vive en
   memoria: no se guarda, porque es una prueba, no un dato.
 - Sólo se entra a ellas desde Plan. No hay forma de llegar por el control segmentado.
 
 ### La excepción: Progreso de la carrera
 
-La pantalla **Progreso de la carrera** es la única con permiso para jugar, por pedido explícito
+La pantalla **Progreso de la carrera** es la que tiene permiso para jugar, por pedido explícito
 del usuario («full juguetón»): gradiente en el porcentaje grande, caminante que rebota, tira de
-casilleros que se pinta en cascada, confetti. Las prohibiciones de abajo **no aplican ahí, y
-sólo ahí**: nada de ese lenguaje se exporta al resto de la app. Aun en esa pantalla se respetan
+casilleros que se pinta en cascada, confetti. Las prohibiciones de abajo **no aplican ahí**.
+Fuera de esa pantalla sólo se exporta el confetti, una vez, al pasar una materia a Aprobada o
+Promocionada. Aun en esa pantalla se respetan
 los tokens del tema (claro y oscuro), `prefers-reduced-motion` apaga todo el movimiento, y la
 información nunca viaja sólo en el color: los números y estados van escritos.
 
 ## Prohibiciones
 
 - Nada de fondos con textura ni sombras de colores.
-- Nada de gradientes ni vidrio esmerilado, **salvo en la grilla de niveles**, que es la
-  excepción que el usuario pidió expresamente («capaz hacer algo tipo liquid glass»,
-  27/07/2026) después de rechazar tres intentos de resolver el contraste por color y por
-  tono. Ahí las materias son paneles translúcidos sobre un campo de luz desenfocado: lo
-  terminado es vidrio espeso y opaco que se hunde, lo pendiente es vidrio limpio con canto
-  especular. El campo de luz existe porque el desenfoque necesita algo detrás para
-  refractar. No se exporta a ninguna otra sección.
+- Nada de gradientes ni vidrio esmerilado: las tarjetas son de color pleno.
 - Nada de leyendas: si un color necesita explicación, la etiqueta va escrita en la fila.
 - Nada de líneas de correlativas dibujadas sobre la lista de materias. El grafo vive en su
   sección y en ningún otro lado.

@@ -41,20 +41,28 @@ piden *aprobar* la previa se cumplen igual que las que piden *regularizarla*.
 
 ### Herramientas
 
-Desde la sección **Plan** se entra a seis pantallas de decisión. No abren ventanas nuevas ni
+Desde la sección **Plan** se entra a siete pantallas de decisión. No abren ventanas nuevas ni
 ocupan una pestaña propia: la pantalla cambia y volvés con «‹ Plan». Son de **sólo lectura**:
 te muestran cómo quedarías, sin tocar lo que cargaste.
 
-- **Progreso de la carrera.** Cuánto llevás de las **45 materias** (37 obligatorias + 3
-  electivas de 3.º/4.º + 5 de 5.º), en una barra de casilleros que se pinta sola, con
-  porcentaje animado y confetti. Además te dice a cuántas materias estás del título
-  intermedio de **Analista Universitario en Sistemas** (los tres primeros niveles más el
-  Seminario Integrador), y tiene un modo «¿y si apruebo unas cuantas más?» para soñar sin
-  tocar tus datos.
+- **Progreso de la carrera.** Cuánto llevás de las **43 materias** (36 obligatorias + 3
+  electivas de 3.º/4.º + 4 de 5.º), en una barra de casilleros que se pinta sola, con
+  porcentaje animado y confetti. El **Seminario Integrador** y la **Práctica Profesional
+  Supervisada** no entran en la cuenta: siguen visibles en la grilla por nivel, pero no son
+  una materia más. Además te dice a cuántas materias estás del título intermedio de
+  **Analista Universitario en Sistemas** (los tres primeros niveles más el Seminario
+  Integrador, el único lugar donde el Seminario sí cuenta), y tiene un modo «¿y si apruebo
+  unas cuantas más?» para soñar sin tocar tus datos.
 - **Simulador de inscripción.** Marcás las materias que pensás anotarte y te muestra cómo
-  quedaría tu peso académico bajo las dos fórmulas, qué destraba, y si la combinación es viable
-  (avisa si elegiste una materia que todavía no podés cursar, o dos donde una es correlativa de
-  la otra).
+  quedaría tu peso académico bajo las dos fórmulas, qué destraba, **cuántas horas semanales te
+  come el combo**, y si la combinación es viable (avisa si elegiste una materia que todavía no
+  podés cursar, o dos donde una es correlativa de la otra).
+- **Planificador de cursada.** El recorrido completo desde hoy hasta el título, cuatrimestre por
+  cuatrimestre: qué cursar en cada uno, con cuánta carga horaria, y en qué cuatrimestre te
+  recibís. El cupo de cada cuatrimestre lo fijás vos, **en horas semanales o en cantidad de
+  materias**, y el plan se rearma solo respetando correlativas y sin pasarse nunca del cupo. Las
+  anuales gastan horas y ocupan un lugar en los dos cuatrimestres del año, y sólo arrancan en el
+  primero.
 - **Camino crítico.** La cadena más larga de materias sin aprobar que te queda. Como cada una
   necesita la anterior aprobada, su largo es el **piso de cuatrimestres** que te faltan, por más
   materias que apruebes en paralelo. Marca cuál es la que no podés seguir pateando.
@@ -62,10 +70,17 @@ te muestran cómo quedarías, sin tocar lo que cargaste.
   una: «ahora» (las que quedan habilitadas de inmediato) y «en total» (todo lo que depende de
   ella más adelante).
 
+### Planificar mi cursada
+
+Herramienta para planificar la próxima cursada: elegís una materia (de las que podés cursar o estás
+cursando) y pintás sus bloques en la grilla de la semana. Hay tres alternativas, se guardan solas
+y viajan en el respaldo JSON. Los horarios se cargan a mano: la app no conoce las comisiones.
+
 ### Los colores
 
-Gris sin cursar, naranja cursando, verde regularizada, violeta promocionada, rojo abandonada, y
-azul para «Podés cursarla». No hay leyenda que estudiar: cada materia dice su estado escrito.
+Cada materia se pinta entera: verde aprobada o promocionada, amarillo regularizada, violeta
+cursando, azul «Podés cursarla», gris bloqueada (con cuántas correlativas faltan) y rojo
+abandonada. No hay leyenda que estudiar: cada materia dice su situación escrita.
 
 ## Archivos
 
@@ -73,7 +88,7 @@ azul para «Podés cursarla». No hay leyenda que estudiar: cada materia dice su
 |---|---|
 | `index.html` | Estructura de la página. |
 | `styles.css` | Todo el sistema visual. Los tokens de `:root` son la fuente de verdad. |
-| `plan.js` | Las 37 materias, sus niveles y las 59 correlativas. Datos, sin lógica. |
+| `plan.js` | Las 38 materias del plan, sus niveles y las correlativas. Datos, sin lógica. |
 | `calculo.js` | **La aritmética oficial.** No toca el DOM. |
 | `disco.js` | Copia automática en un archivo del disco. Aislado del resto. |
 | `app.js` | Render e interacción. No calcula nada. |

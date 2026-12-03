@@ -39,6 +39,21 @@
 
     <p class="aviso" id="aviso" hidden role="status"></p>
 
+    <h2 class="ghead">
+      Materias
+      <span class="ghead__acts">
+        <button type="button" class="ghead__act" id="btn-deshacer" hidden>Deshacer</button>
+        <button type="button" class="sw" id="btn-filtro" aria-pressed="false">
+          <span class="sw__txt">Sólo las que podés cursar</span>
+          <span class="sw__tr" aria-hidden="true"><span class="sw__kn"></span></span>
+        </button>
+      </span>
+    </h2>
+
+    <div class="grilla" id="niveles"></div>
+
+    <div id="editor-materia"></div>
+
     <h2 class="ghead">Resumen</h2>
     <div class="tablero">
       <div class="tj tj--hero">
@@ -60,9 +75,10 @@
         <span class="tj__num num" id="promedio-pond">—</span>
         <span class="tj__pie">Ord. 1549</span>
       </div>
-      <div class="tj">
+      <div class="tj tj--hecha">
         <span class="tj__rot">Materias aprobadas</span>
         <span class="tj__num num" id="aprobadas">—</span>
+        <span class="tj__pie" id="aprobadas-pie"></span>
       </div>
       <div class="tj tj--acento">
         <span class="tj__rot">Podés cursar</span>
@@ -77,6 +93,10 @@
         <span class="herr__txt"><span class="herr__nom">Progreso de la carrera</span><span class="herr__sub">Cuánto llevás, cuánto falta y a qué distancia está el Analista</span></span>
         <span class="herr__ir" aria-hidden="true">›</span>
       </button>
+      <button type="button" class="herr" data-herr="horarios">
+        <span class="herr__txt"><span class="herr__nom">Planificar mi cursada</span><span class="herr__sub">Armá hasta tres alternativas de horarios para el próximo cuatrimestre</span></span>
+        <span class="herr__ir" aria-hidden="true">›</span>
+      </button>
       <button type="button" class="herr" data-herr="simulador">
         <span class="herr__txt"><span class="herr__nom">Simulador de inscripción</span><span class="herr__sub">Probá una combinación y mirá cómo queda tu peso</span></span>
         <span class="herr__ir" aria-hidden="true">›</span>
@@ -89,6 +109,10 @@
         <span class="herr__txt"><span class="herr__nom">Evolución del peso académico</span><span class="herr__sub">Cómo se movió ciclo a ciclo</span></span>
         <span class="herr__ir" aria-hidden="true">›</span>
       </button>
+      <button type="button" class="herr" data-herr="planificador">
+        <span class="herr__txt"><span class="herr__nom">Planificador de cursada</span><span class="herr__sub">Qué cursar en cada cuatrimestre hasta recibirte</span></span>
+        <span class="herr__ir" aria-hidden="true">›</span>
+      </button>
       <button type="button" class="herr" data-herr="proyeccion">
         <span class="herr__txt"><span class="herr__nom">Proyección de egreso</span><span class="herr__sub">Cuándo terminás según el ritmo que lleves</span></span>
         <span class="herr__ir" aria-hidden="true">›</span>
@@ -98,31 +122,7 @@
         <span class="herr__ir" aria-hidden="true">›</span>
       </button>
     </div>
-    <p class="gfoot no-papel">Son de sólo lectura: te muestran cómo quedarías, sin tocar lo que cargaste.</p>
-
-    <h2 class="ghead">
-      Materias
-      <span class="ghead__acts">
-        <button type="button" class="ghead__act" id="btn-deshacer" hidden>Deshacer</button>
-        <button type="button" class="sw" id="btn-filtro" aria-pressed="false">
-          <span class="sw__txt">Sólo las que podés cursar</span>
-          <span class="sw__tr" aria-hidden="true"><span class="sw__kn"></span></span>
-        </button>
-      </span>
-    </h2>
-
-    <div class="grilla" id="niveles"></div>
-
-    <div id="editor-materia"></div>
-
-    <h2 class="ghead">
-      Electivas <span class="ghead__cont" id="electivas-cupo"></span>
-      <button type="button" class="ghead__act" id="btn-electiva">Agregar</button>
-    </h2>
-    <div class="card" id="electivas"></div>
-    <p class="gfoot">El plan pide 3 electivas de 3.º/4.º nivel. Las 5 de 5.º nivel todavía no están
-      cargadas. El listado puede estar incompleto: podés agregar una que no figure escribiendo su
-      nombre.</p>
+    <p class="gfoot no-papel">Planificar mi cursada guarda tus alternativas. Las demás son de sólo lectura: no tocan lo que cargaste.</p>
 
   </section>
 
@@ -152,6 +152,28 @@
 
     <h2 class="ghead">Detalle</h2>
     <div id="detalle"></div>
+
+  </section>
+
+  <!-- -------------------------------------------------------- HORARIOS -->
+  <section class="wrap wrap--ancho" id="vista-horarios" hidden>
+
+    <h2 class="ghead">Planificá tu próxima cursada</h2>
+    <div class="hor__alts" id="hor-alts" role="radiogroup" aria-label="Alternativa"></div>
+
+    <div class="hor">
+      <div class="card hor__lista" id="hor-materias"></div>
+      <div class="card hor__panel">
+        <div class="hor__scroll"><table class="hor__semana" id="hor-semana"></table></div>
+        <p class="hor__aviso" id="hor-aviso" role="status"></p>
+        <div class="hor__acciones">
+          <button type="button" class="bt" id="hor-quitar" hidden></button>
+          <button type="button" class="bt" id="hor-vaciar" hidden>Vaciar alternativa</button>
+        </div>
+      </div>
+    </div>
+    <p class="gfoot">Elegí una materia y hacé clic o arrastrá sobre los bloques. Se guarda solo, y
+      Ctrl+Z deshace. Los horarios los cargás vos: la app no conoce las comisiones del SIU.</p>
 
   </section>
 
@@ -324,10 +346,38 @@
     <div class="card herr__panel prog__panel" id="prog-carrera"></div>
     <div class="card herr__panel" id="prog-analista"></div>
     <div class="card herr__panel" id="prog-juego"></div>
-    <p class="gfoot">La carrera completa son 45 materias: las 37 obligatorias más 3 electivas
-      de 3.º/4.º nivel y 5 de 5.º. Avanzan la barra sólo las aprobadas o promocionadas: una
-      regularizada todavía debe el final. Como el resto de las herramientas, es de sólo
-      lectura.</p>
+    <p class="gfoot">La carrera completa son 43 materias: las 36 obligatorias más 3 electivas
+      de 3.º/4.º nivel y 4 de 5.º. El Seminario Integrador y la Práctica Profesional
+      Supervisada quedan afuera de la cuenta: están en el plan, pero no son una materia más.
+      Avanzan la barra sólo las aprobadas o promocionadas: una regularizada todavía debe el
+      final. Como el resto de las herramientas, es de sólo lectura.</p>
+  </section>
+
+  <!-- ---------------------------------------------------- PLANIFICADOR -->
+  <section class="wrap" id="vista-planificador" hidden>
+    <div class="card herr__panel">
+      <p class="sim__pregunta">¿Cómo llego desde acá hasta el título?</p>
+      <p class="field-row" style="margin-top:14px">
+        <label id="plan-modo-lab">Cuánto puedo cursar por cuatrimestre, medido en</label>
+        <span class="seg seg--mini" id="plan-modo" role="radiogroup" aria-labelledby="plan-modo-lab">
+          <button type="button" class="seg__btn" role="radio" data-modo="horas" aria-checked="true">Horas</button>
+          <button type="button" class="seg__btn" role="radio" data-modo="materias" aria-checked="false">Materias</button>
+        </span>
+      </p>
+      <p class="field-row" style="margin-top:14px">
+        <label for="plan-tope" id="plan-tope-lab">Horas semanales que puedo cursar</label>
+        <input class="campo" type="range" id="plan-tope" min="6" max="36" step="2" value="24"
+               style="max-width:220px">
+        <b class="num" id="plan-tope-n">24</b>
+      </p>
+      <p class="sim__ayuda" id="plan-referencia"></p>
+    </div>
+
+    <div class="card herr__panel" id="plan-resultado"></div>
+
+    <h2 class="ghead">Cuatrimestre por cuatrimestre</h2>
+    <div id="plan-cuatris"></div>
+    <p class="gfoot" id="plan-supuestos"></p>
   </section>
 
   <!-- ------------------------------------------------------ PROYECCION -->

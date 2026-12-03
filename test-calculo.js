@@ -95,9 +95,12 @@ comprobar('aprobar el final da vuelta el signo',
 
 seccion('Correlativas del plan');
 
-comprobar('el plan tiene 38 materias (37 obligatorias + Seminario Integrador)', PLAN_K23.length, 38);
-comprobar('37 son obligatorias para el titulo de grado',
-  PLAN_K23.filter(function (m) { return !m.opcional; }).length, 37);
+comprobar('el plan tiene 38 entradas (36 materias + Seminario Integrador + PPS)', PLAN_K23.length, 38);
+comprobar('36 cuentan como materia de la carrera',
+  PLAN_K23.filter(function (m) { return !m.noCuenta; }).length, 36);
+comprobar('las dos que no cuentan son el Seminario Integrador y la PPS',
+  PLAN_K23.filter(function (m) { return m.noCuenta; }).map(function (m) { return m.codigo; }),
+  ['SEM-INT', '231699']);
 comprobar('hay 85 correlativas',
   PLAN_K23.reduce(function (a, m) { return a + m.correlativas.length; }, 0), 85);
 comprobar('toda correlativa apunta a una materia existente',
@@ -367,6 +370,22 @@ var s2 = C.simular(PLAN_K23, datosS, ajS, ['082025'], HOY);
 comprobar('elegir una materia no habilitada se marca', s2.noHabilitadas.length, 1);
 comprobar('y el combo deja de ser viable', s2.viable, false);
 
+// Simular el final de una materia que ya cursaste NO es una materia no
+// habilitada: `puedeCursar` es falso porque ya la cursaste, no porque te falte
+// una correlativa. Son dos cosas distintas.
+var datosRg = { materias: { '950605': rg(2025) } };   // Fisica I regularizada
+var sRg = C.simular(PLAN_K23, datosRg, ajS, ['950605'], HOY);
+comprobar('rendir el final de una regularizada no se marca como no habilitada',
+  sRg.noHabilitadas.length, 0);
+comprobar('y el combo es viable', sRg.viable, true);
+comprobar('aprobar ese final suma 18 al peso nuevo (+11 aprobada, +7 deja de adeudar)',
+  sRg.despues.pesoNuevo - sRg.base.pesoNuevo, 18);
+
+// Y lo que estas cursando tampoco.
+var datosCur = { materias: { '950605': { estado: 'cursando', nota: null, anio: 2026 } } };
+comprobar('lo que estas cursando tampoco se marca como no habilitada',
+  C.simular(PLAN_K23, datosCur, ajS, ['950605'], HOY).noHabilitadas.length, 0);
+
 // Elegir una materia y su propia correlativa en la misma tanda.
 var s3 = C.simular(PLAN_K23, datosS, ajS, ['082021', '082026'], HOY);
 comprobar('cursar una materia junto con su correlativa es un conflicto',
@@ -412,45 +431,196 @@ comprobar('sin datos no hay serie',
 seccion('Proyección de egreso');
 
 // Todo el plan por delante, sin nada aprobado.
-var proyVacia = C.proyeccion(PLAN_K23.filter(function (m) { return !m.opcional; }), vacio, 4, HOY);
-comprobar('faltan las 37 obligatorias', proyVacia.pendientes, 37);
+var cuentan = PLAN_K23.filter(function (m) { return !m.noCuenta; });
+var proyVacia = C.proyeccion(cuentan, vacio, 4, HOY);
+comprobar('faltan las 36 materias', proyVacia.pendientes, 36);
 comprobar('el ritmo nunca puede ganarle al camino critico',
   proyVacia.cuatrimestres >= proyVacia.critico, true);
 
 // Con un ritmo altisimo, lo que limita son las correlativas.
-var proyRapida = C.proyeccion(PLAN_K23.filter(function (m) { return !m.opcional; }), vacio, 50, HOY);
+var proyRapida = C.proyeccion(cuentan, vacio, 50, HOY);
 comprobar('con ritmo enorme manda el camino critico',
   proyRapida.cuatrimestres, proyRapida.critico);
 comprobar('y lo dice', proyRapida.loLimita, 'correlativas');
 
 // Con ritmo de a una, manda el ritmo.
-var proyLenta = C.proyeccion(PLAN_K23.filter(function (m) { return !m.opcional; }), vacio, 1, HOY);
+var proyLenta = C.proyeccion(cuentan, vacio, 1, HOY);
 comprobar('de a una materia manda el ritmo', proyLenta.loLimita, 'ritmo');
 comprobar('y son tantos cuatrimestres como cuatrimestres-materia',
   proyLenta.cuatrimestres, proyLenta.cuatriMateria);
 
 // Una regularizada no vuelve a ocupar tiempo de cursada.
 var unaRegu = {}; unaRegu[PLAN_K23[0].codigo] = rg(2025);
-var proyRegu = C.proyeccion(PLAN_K23.filter(function (m) { return !m.opcional; }), estadosDe(unaRegu), 4, HOY);
-comprobar('una regularizada sigue pendiente...', proyRegu.pendientes, 37);
-comprobar('...pero ya no hay que cursarla', proyRegu.faltaCursar, 36);
+var proyRegu = C.proyeccion(cuentan, estadosDe(unaRegu), 4, HOY);
+comprobar('una regularizada sigue pendiente...', proyRegu.pendientes, 36);
+comprobar('...pero ya no hay que cursarla', proyRegu.faltaCursar, 35);
 
 var todo = {};
 PLAN_K23.forEach(function (m) { todo[m.codigo] = ap(2025, 8); });
 var proyFin = C.proyeccion(PLAN_K23, estadosDe(todo), 4, HOY);
 comprobar('con todo aprobado no falta nada', proyFin.cuatrimestres, 0);
 
+// ------------------------------------------------------------- planificador
+
+seccion('Planificador de cursada');
+
+// El plan arranca en el cuatrimestre SIGUIENTE al que corre.
+comprobar('en julio el proximo es el 2.º del mismo anio',
+  C.proximoCuatrimestre(new Date(2026, 6, 26)), { anio: 2026, cuatri: 2 });
+comprobar('en septiembre el proximo es el 1.º del anio que viene',
+  C.proximoCuatrimestre(new Date(2026, 8, 1)), { anio: 2027, cuatri: 1 });
+comprobar('en enero el proximo es el 1.º de este anio',
+  C.proximoCuatrimestre(new Date(2026, 0, 15)), { anio: 2026, cuatri: 1 });
+
+// Cadena A -> B -> C de cuatrimestrales: un cuatrimestre cada una, en orden.
+var cad = [
+  { codigo: 'A', nombre: 'A', nivel: 1, duracion: 'cuatri', horas: 4, correlativas: [] },
+  { codigo: 'B', nombre: 'B', nivel: 1, duracion: 'cuatri', horas: 4,
+    correlativas: [{ de: 'A', tipo: 'REGULARIZAR' }] },
+  { codigo: 'C', nombre: 'C', nivel: 1, duracion: 'cuatri', horas: 4,
+    correlativas: [{ de: 'B', tipo: 'REGULARIZAR' }] }
+];
+var planCad = C.planificar(cad, vacio, { topeHoras: 30 }, HOY);
+comprobar('una cadena de 3 ocupa 3 cuatrimestres aunque sobren horas', planCad.largo, 3);
+comprobar('y van una por cuatrimestre, en orden',
+  planCad.cuatrimestres.map(function (c) { return c.nuevas.map(function (m) { return m.codigo; }); }),
+  [['A'], ['B'], ['C']]);
+comprobar('arrancando en el 2.º cuatrimestre de 2026',
+  [planCad.cuatrimestres[0].anio, planCad.cuatrimestres[0].cuatri], [2026, 2]);
+comprobar('y egresando en el 2.º de 2027', planCad.egreso, { anio: 2027, cuatri: 2 });
+comprobar('nada queda sin ubicar', planCad.sinUbicar.length, 0);
+
+// El tope de horas se respeta: 3 materias sueltas de 6 hs con tope 12 no entran juntas.
+var tres = [1, 2, 3].map(function (i) {
+  return { codigo: 'M' + i, nombre: 'M' + i, nivel: 1, duracion: 'cuatri', horas: 6, correlativas: [] };
+});
+var planTope = C.planificar(tres, vacio, { topeHoras: 12 }, HOY);
+comprobar('con tope 12 entran 2 por cuatrimestre', planTope.cuatrimestres[0].nuevas.length, 2);
+comprobar('y ningun cuatrimestre se pasa del tope', planTope.horasPico <= 12, true);
+comprobar('en total son 2 cuatrimestres', planTope.largo, 2);
+
+// Una anual ocupa los dos cuatrimestres del anio y solo arranca en el primero.
+var anual = [
+  { codigo: 'AN', nombre: 'AN', nivel: 1, duracion: 'anual', horas: 5, correlativas: [] }
+];
+var planAnual = C.planificar(anual, vacio, { topeHoras: 30 }, HOY);
+// Arrancando en un 2.º cuatrimestre, una anual no puede empezar: ese cuatrimestre
+// queda vacio y se muestra igual, porque es lo que corre la fecha de egreso.
+comprobar('el 2.º cuatrimestre de 2026 queda vacio',
+  [planAnual.cuatrimestres[0].anio, planAnual.cuatrimestres[0].cuatri,
+   planAnual.cuatrimestres[0].nuevas.length], [2026, 2, 0]);
+comprobar('la anual arranca recien en el 1.º de 2027',
+  planAnual.cuatrimestres[1].nuevas.map(function (m) { return m.codigo; }), ['AN']);
+comprobar('y ocupa tambien el 2.º cuatrimestre',
+  planAnual.cuatrimestres[2].sigue.map(function (m) { return m.codigo; }), ['AN']);
+comprobar('gastando sus horas en los dos',
+  [planAnual.cuatrimestres[1].horas, planAnual.cuatrimestres[2].horas], [5, 5]);
+comprobar('y el egreso queda en el 2.º de 2027', planAnual.egreso, { anio: 2027, cuatri: 2 });
+
+// Una materia que sola ya se pasa del tope no se puede ubicar nunca.
+var gorda = [
+  { codigo: 'G', nombre: 'G', nivel: 1, duracion: 'cuatri', horas: 8, correlativas: [] }
+];
+var planGordo = C.planificar(gorda, vacio, { topeHoras: 6 }, HOY);
+comprobar('una materia mas grande que el tope queda sin ubicar',
+  planGordo.sinUbicar.map(function (m) { return m.codigo; }), ['G']);
+comprobar('y el plan no inventa cuatrimestres', planGordo.largo, 0);
+
+// Una regularizada habilita las correlativas de tipo REGULARIZAR sin volver a
+// ocupar tiempo de cursada: el final se rinde, no se cursa.
+var planRegu = C.planificar(cad, estadosDe({ A: rg(2026) }), { topeHoras: 30 }, HOY);
+comprobar('con A regularizada, B arranca en el primer cuatrimestre del plan',
+  planRegu.cuatrimestres[0].nuevas.map(function (m) { return m.codigo; }), ['B']);
+comprobar('y la cadena baja a 2 cuatrimestres', planRegu.largo, 2);
+comprobar('el final adeudado se informa aparte',
+  planRegu.finales.map(function (m) { return m.codigo; }), ['A']);
+
+// PERO una regularizada NO habilita las de tipo APROBAR: todavia debe el final.
+// Es el caso de Comunicacion de Datos, que pide Fisica I aprobada.
+var pideAprobada = [
+  { codigo: 'X', nombre: 'X', nivel: 1, duracion: 'cuatri', horas: 4, correlativas: [] },
+  { codigo: 'Y', nombre: 'Y', nivel: 1, duracion: 'cuatri', horas: 4,
+    correlativas: [{ de: 'X', tipo: 'APROBAR' }] }
+];
+var planApr = C.planificar(pideAprobada, estadosDe({ X: rg(2026) }), { topeHoras: 30 }, HOY);
+comprobar('con X regularizada, Y NO puede cursarse en el primer cuatrimestre',
+  planApr.cuatrimestres[0].nuevas.length, 0);
+comprobar('recien entra en el segundo, con el final ya rendido',
+  planApr.cuatrimestres[1].nuevas.map(function (m) { return m.codigo; }), ['Y']);
+
+// Lo que estas cursando ocupa el primer cuatrimestre, con sus horas, y no
+// habilita nada hasta que termina: no se cursa una materia con su correlativa.
+var planCurso = C.planificar(cad, estadosDe({
+  A: { estado: 'cursando', nota: null, anio: 2026 }
+}), { topeHoras: 30 }, HOY);
+comprobar('la materia en curso ocupa el primer cuatrimestre',
+  planCurso.cuatrimestres[0].cursando.map(function (m) { return m.codigo; }), ['A']);
+comprobar('y gasta sus horas ahi', planCurso.cuatrimestres[0].horas, 4);
+comprobar('B no puede cursarse junto con A', planCurso.cuatrimestres[0].nuevas.length, 0);
+comprobar('B entra en el cuatrimestre siguiente',
+  planCurso.cuatrimestres[1].nuevas.map(function (m) { return m.codigo; }), ['B']);
+
+// El cupo tambien se puede fijar en cantidad de materias, sin tope de horas.
+var seis = [1, 2, 3, 4, 5, 6].map(function (i) {
+  return { codigo: 'S' + i, nombre: 'S' + i, nivel: 1, duracion: 'cuatri', horas: 9, correlativas: [] };
+});
+var planCant = C.planificar(seis, vacio, { topeMaterias: 2 }, HOY);
+comprobar('con cupo de 2 materias entran 2 por cuatrimestre',
+  planCant.cuatrimestres.map(function (c) { return c.nuevas.length; }), [2, 2, 2]);
+comprobar('sin tope de horas, las 9 hs de cada una no molestan', planCant.horasPico, 18);
+comprobar('y el pico de materias es 2', planCant.materiasPico, 2);
+comprobar('nada queda sin ubicar', planCant.sinUbicar.length, 0);
+
+// Una anual ocupa un lugar del cupo en los DOS cuatrimestres del anio.
+var mixto = [
+  { codigo: 'AN2', nombre: 'AN2', nivel: 1, duracion: 'anual', horas: 5, correlativas: [] },
+  { codigo: 'C1', nombre: 'C1', nivel: 1, duracion: 'cuatri', horas: 5, correlativas: [] },
+  { codigo: 'C2', nombre: 'C2', nivel: 1, duracion: 'cuatri', horas: 5, correlativas: [] }
+];
+var planMix = C.planificar(mixto, vacio, { topeMaterias: 2 }, new Date(2026, 0, 15));
+comprobar('en el 1.º entran la anual y una cuatrimestral',
+  planMix.cuatrimestres[0].nuevas.map(function (m) { return m.codigo; }), ['AN2', 'C1']);
+comprobar('en el 2.º la anual sigue ocupando un lugar del cupo',
+  [planMix.cuatrimestres[1].sigue.length, planMix.cuatrimestres[1].nuevas.length], [1, 1]);
+comprobar('asi que el cupo de 2 se respeta igual',
+  planMix.cuatrimestres[1].materias, 2);
+
+// Los dos cupos a la vez: manda el que primero se llena.
+var planAmbos = C.planificar(seis, vacio, { topeMaterias: 3, topeHoras: 18 }, HOY);
+comprobar('con 3 materias pero 18 hs, entran 2 (manda el de horas)',
+  planAmbos.cuatrimestres[0].nuevas.length, 2);
+
+// El plan real: con un tope holgado tiene que ubicar las 36 materias.
+var planReal = C.planificar(cuentan, vacio, { topeHoras: 30 }, HOY);
+comprobar('el plan completo no deja ninguna materia sin ubicar', planReal.sinUbicar.length, 0);
+comprobar('ubica las 36',
+  planReal.cuatrimestres.reduce(function (a, c) { return a + c.nuevas.length; }, 0), 36);
+comprobar('respeta el tope de horas en todos los cuatrimestres', planReal.horasPico <= 30, true);
+comprobar('y nunca puede ser mas corto que el camino critico',
+  planReal.largo >= C.caminoCritico(cuentan, vacio).cuatri, true);
+
+// Cursar menos horas no puede terminar antes.
+var planLento = C.planificar(cuentan, vacio, { topeHoras: 14 }, HOY);
+comprobar('con menos horas por cuatrimestre el plan se estira',
+  planLento.largo >= planReal.largo, true);
+
+// Con todo aprobado no queda plan.
+comprobar('con todo aprobado no hay nada que planificar',
+  C.planificar(cuentan, estadosDe(todo), { topeHoras: 24 }, HOY).largo, 0);
+
 // -------------------------------------------------------- progreso de carrera
 
 seccion('Progreso de la carrera');
 
-var obligatorias = PLAN_K23.filter(function (m) { return !m.opcional; });
+var obligatorias = PLAN_K23.filter(function (m) { return !m.noCuenta; });
 var TOTAL_CARRERA = obligatorias.length + CUPO_ELECTIVAS + ELECTIVAS_NIVEL5;
-comprobar('la carrera completa son 45 materias', TOTAL_CARRERA, 45);
+comprobar('la carrera completa son 43 materias', TOTAL_CARRERA, 43);
+comprobar('son 36 obligatorias + 3 electivas de 3.º/4.º + 4 de 5.º',
+  [obligatorias.length, CUPO_ELECTIVAS, ELECTIVAS_NIVEL5], [36, 3, 4]);
 
 var progVacio = C.progresoCarrera(obligatorias, vacio, TOTAL_CARRERA);
-comprobar('sin nada cargado el progreso es 0 de 45',
-  [progVacio.aprobadas, progVacio.total, progVacio.porcentaje], [0, 45, 0]);
+comprobar('sin nada cargado el progreso es 0 de 43',
+  [progVacio.aprobadas, progVacio.total, progVacio.porcentaje], [0, 43, 0]);
 
 // 2 aprobadas + 1 regularizada + 1 cursando: solo las aprobadas avanzan la barra.
 var progMezcla = C.progresoCarrera(obligatorias, estadosDe({
@@ -460,8 +630,14 @@ var progMezcla = C.progresoCarrera(obligatorias, estadosDe({
 comprobar('aprobada y promocionada suman, regularizada y cursando no', progMezcla.aprobadas, 2);
 comprobar('pero se informan aparte',
   [progMezcla.enCurso, progMezcla.regularizadas], [1, 1]);
-comprobar('2 de 45 es 4.4%', progMezcla.porcentaje, 4.4);
-comprobar('quedan 43 pendientes', progMezcla.pendientes, 43);
+comprobar('2 de 43 es 4.7%', progMezcla.porcentaje, 4.7);
+comprobar('quedan 41 pendientes', progMezcla.pendientes, 41);
+
+// El Seminario Integrador y la PPS no mueven la barra aunque esten aprobados.
+var progSuelto = C.progresoCarrera(obligatorias, estadosDe({
+  'SEM-INT': ap(2025, 8), '231699': ap(2025, 8)
+}), TOTAL_CARRERA);
+comprobar('aprobar el Seminario y la PPS no suma al progreso', progSuelto.aprobadas, 0);
 
 var progTodo = C.progresoCarrera(obligatorias, estadosDe(todo), obligatorias.length);
 comprobar('con todo aprobado el porcentaje es 100', progTodo.porcentaje, 100);

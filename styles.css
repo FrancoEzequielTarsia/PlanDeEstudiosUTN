@@ -20,20 +20,17 @@
 
   --accent:    #0060DF;
   --gris:      #7C7C82;
-  --naranja:   #C25E00;
   --amarillo:  #8A6D00;
   --verde:     #1E8A3C;
   --violeta:   #7B3FBF;
   --rojo:      #C4342B;
 
-  /* Vidrio de la grilla de niveles. En claro el panel terminado es un gris
-     opaco que se hunde y el pendiente es blanco limpio con canto brillante. */
-  --vidrio-viva:        rgba(255, 255, 255, .62);
-  --vidrio-hecha:       rgba(233, 233, 238, .92);
-  --vidrio-canto:       rgba(255, 255, 255, .95);
-  --vidrio-canto-tenue: rgba(255, 255, 255, .50);
-  --vidrio-sombra:      rgba(60, 60, 67, .16);
-  --vidrio-luz:         .16;
+  --st-hecha-bg: #4DC262;  --st-hecha-fg: #06240D;
+  --st-reg-bg:   #FFD43B;  --st-reg-fg:   #2B2100;
+  --st-cur-bg:   #7A45C4;  --st-cur-fg:   #FFFFFF;
+  --st-puede-bg: #1565D8;  --st-puede-fg: #FFFFFF;
+  --st-bloq-bg:  #DCDCE1;  --st-bloq-fg:  #3F3F46;
+  --st-aban-bg:  #C4342B;  --st-aban-fg:  #FFFFFF;
 
   --radio:     12px;
   --fila:      50px;
@@ -42,9 +39,8 @@
   --mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
 }
 
-:root[data-tema="oscuro"], :root[data-tema="auto"] {
-  color-scheme: dark;
-}
+:root[data-tema="oscuro"] { color-scheme: dark; }
+:root[data-tema="auto"]   { color-scheme: light dark; }
 
 @media (prefers-color-scheme: dark) {
   :root[data-tema="auto"] {
@@ -61,18 +57,17 @@
 
     --accent:  #4DA3FF;
     --gris:    #98989F;
-    --naranja: #FF9F0A;
     --amarillo: #F0C420;
     --verde:   #3DDC66;
     --violeta: #C77DFF;
     --rojo:    #FF6961;
 
-    --vidrio-viva:        rgba(44, 44, 48, .40);
-    --vidrio-hecha:       rgba(18, 18, 20, .86);
-    --vidrio-canto:       rgba(255, 255, 255, .42);
-    --vidrio-canto-tenue: rgba(255, 255, 255, .05);
-    --vidrio-sombra:      rgba(0, 0, 0, .45);
-    --vidrio-luz:         .2;
+    --st-hecha-bg: #3FAE55;  --st-hecha-fg: #031A08;
+    --st-reg-bg:   #E9C02E;  --st-reg-fg:   #231A00;
+    --st-cur-bg:   #7E4BC6;  --st-cur-fg:   #FFFFFF;
+    --st-puede-bg: #1F68D2;  --st-puede-fg: #FFFFFF;
+    --st-bloq-bg:  #333336;  --st-bloq-fg:  #D1D1D6;
+    --st-aban-bg:  #B4362F;  --st-aban-fg:  #FFFFFF;
   }
 }
 
@@ -92,18 +87,17 @@
 
   --accent:  #4DA3FF;
   --gris:    #98989F;
-  --naranja: #FF9F0A;
   --amarillo: #F0C420;
   --verde:   #3DDC66;
   --violeta: #C77DFF;
   --rojo:    #FF6961;
 
-  --vidrio-viva:        rgba(44, 44, 48, .40);
-  --vidrio-hecha:       rgba(18, 18, 20, .86);
-  --vidrio-canto:       rgba(255, 255, 255, .42);
-  --vidrio-canto-tenue: rgba(255, 255, 255, .05);
-  --vidrio-sombra:      rgba(0, 0, 0, .45);
-  --vidrio-luz:         .2;
+  --st-hecha-bg: #3FAE55;  --st-hecha-fg: #031A08;
+  --st-reg-bg:   #E9C02E;  --st-reg-fg:   #231A00;
+  --st-cur-bg:   #7E4BC6;  --st-cur-fg:   #FFFFFF;
+  --st-puede-bg: #1F68D2;  --st-puede-fg: #FFFFFF;
+  --st-bloq-bg:  #333336;  --st-bloq-fg:  #D1D1D6;
+  --st-aban-bg:  #B4362F;  --st-aban-fg:  #FFFFFF;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -230,7 +224,7 @@ p { margin: 0; }
   margin: 0 auto;
   padding: 8px 16px 64px;
 }
-.wrap--ancho { max-width: 1360px; }
+.wrap--ancho { max-width: 1560px; }
 /* El mapa necesita los 5 niveles a la vez: si no entran, deja de servir. */
 .wrap--mapa { max-width: 1800px; }
 /* El detalle debajo del mapa se lee mejor angosto. */
@@ -373,9 +367,11 @@ p { margin: 0; }
 .tj--hero { grid-column: span 2; padding: 20px 22px 22px; }
 .tj--hero .tj__num { font-size: 64px; }
 
-/* "Podés cursar" es la respuesta a la pregunta que trae al usuario, así que se
-   gana el acento. Sigue siendo el único color del tablero. */
-.tj--acento .tj__num { color: var(--accent); }
+/* Las dos tarjetas que cuentan materias llevan el color de su situación. */
+.tj--acento { background: var(--st-puede-bg); }
+.tj--acento .tj__rot, .tj--acento .tj__num { color: var(--st-puede-fg); }
+.tj--hecha { background: var(--st-hecha-bg); }
+.tj--hecha .tj__rot, .tj--hecha .tj__num, .tj--hecha .tj__pie { color: var(--st-hecha-fg); }
 
 /* En pantallas angostas cuatro columnas dejan los números ilegibles: los héroes
    pasan a fila completa y el resto a dos. */
@@ -437,10 +433,13 @@ p { margin: 0; }
 
 .grilla {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
-  gap: 18px 14px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px 10px;
   align-items: start;
 }
+@media (max-width: 1180px) { .grilla { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px)  { .grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px)  { .grilla { grid-template-columns: minmax(0, 1fr); } }
 /* Rótulo de columna: se apaga por tamaño y espaciado, no por color. A .32 de
    alfa (--label-3) quedaba en 2.6:1 y no llegaba a AA; el salto contra los
    24px del título ya alcanza para que se lea como un nivel menor. */
@@ -451,114 +450,57 @@ p { margin: 0; }
   padding: 0 4px 7px;
 }
 
-/* Celda compacta: el nombre manda, y el estado va escrito con todas las letras
-   debajo del código. Nunca sólo color. */
-.celda {
-  display: block; width: 100%;
-  padding: 9px 11px;
-  font: inherit; text-align: left;
-  color: var(--label); background: transparent; border: 0;
-  cursor: pointer;
-  position: relative;
-}
-.celda:hover { background: var(--card-hi); }
-.celda + .celda::before {
-  content: ""; position: absolute; left: 11px; right: 0; top: 0;
-  height: 1px; background: var(--sep);
-}
-/* La celda abierta se marca con un anillo completo, no con una franja lateral. */
-.celda.is-abierta {
-  background: var(--card-hi);
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
+/* ---------------------------------------------------- color por situación
 
-.celda__nom { display: block; font-size: 15.5px; line-height: 1.25; }
+   Un solo lugar decide qué color tiene cada situación; celdas, chips,
+   electivas, opciones del editor y nodos del mapa leen estas dos variables. */
+[data-sit="aprobada"], [data-sit="promocionada"] { --sit-bg: var(--st-hecha-bg); --sit-fg: var(--st-hecha-fg); }
+[data-sit="regularizada"] { --sit-bg: var(--st-reg-bg);   --sit-fg: var(--st-reg-fg); }
+[data-sit="cursando"]     { --sit-bg: var(--st-cur-bg);   --sit-fg: var(--st-cur-fg); }
+[data-sit="puede"]        { --sit-bg: var(--st-puede-bg); --sit-fg: var(--st-puede-fg); }
+[data-sit="bloqueada"],
+[data-sit="sin-cursar"]   { --sit-bg: var(--st-bloq-bg);  --sit-fg: var(--st-bloq-fg); }
+[data-sit="abandonada"]   { --sit-bg: var(--st-aban-bg);  --sit-fg: var(--st-aban-fg); }
+[data-sit="suelta"]       { --sit-bg: var(--card);        --sit-fg: var(--label-tenue); }
+
+/* Todas las celdas miden lo mismo: el ancho lo fija la columna y el alto es
+   fijo, con el nombre recortado a dos líneas. */
+.celda {
+  display: flex; flex-direction: column; width: 100%; height: 86px;
+  overflow: hidden;
+  padding: 10px 12px;
+  font: inherit; text-align: left;
+  color: var(--sit-fg); background: var(--sit-bg);
+  border: 0; border-radius: 10px;
+  cursor: pointer;
+}
+.celda + .celda { margin-top: 6px; }
+.celda:hover { filter: brightness(1.07); }
+/* La celda abierta se marca con un anillo en el color del texto: el acento no se
+   vería sobre una celda azul. */
+.celda.is-abierta { outline: 3px solid var(--label); outline-offset: 1px; }
+.celda--elegir { border: 2px dashed var(--accent); color: var(--accent); background: transparent; padding: 8px 10px; }
+.celda--hueco { cursor: default; }
+.celda--hueco:hover { filter: none; }
+
+.celda__nom {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px; font-weight: 600; line-height: 1.25;
+}
 .celda__pie {
   display: flex; align-items: center; gap: 6px;
-  margin-top: 5px; font-size: 12.5px; color: var(--label-2);
+  margin-top: auto; font-size: 12px; white-space: nowrap;
 }
 .celda__nota {
-  margin-left: auto; font-size: 14px; font-weight: 600;
-  font-variant-numeric: tabular-nums; color: var(--label);
+  margin-left: auto; font-size: 15px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Aprobada o promocionada: no queda nada por hacer con ella, asi que se apaga y
-   le deja el primer plano a lo que todavia falta. El estado sigue escrito y por
-   encima de AA. */
-.celda.is-aprobada .celda__nom,
-.celda.is-aprobada .celda__nota { color: var(--label-tenue); }
-.celda.is-aprobada .chip__pt { opacity: .5; }
+.marca { font-weight: 800; line-height: 1; flex-shrink: 0; }
+.marca--candado { width: 10px; height: 12px; }
 
-/* ------------------------------------------------- vidrio de la grilla
-
-   Bajar sólo el tono del texto no alcanzaba: entre #FFFFFF y --label-tenue hay
-   .22 de alfa y la diferencia no se leía. Acá la materia pasa a ser un panel
-   translúcido sobre un campo de luz tenue, y el material hace el trabajo:
-   lo terminado es vidrio espeso, opaco y sin brillo, que se hunde; lo que
-   sigue en juego es vidrio limpio con canto especular, que sobresale.
-   El estado escrito y el punto de color no se tocan: la información nunca
-   viaja sólo en el material. */
-
-.nivel .card {
-  position: relative;
-  overflow: hidden;
-  padding: 7px;
-}
-/* El desenfoque necesita algo detrás para refractar: sobre un fondo plano no
-   se ve nada. Este campo se lo da, con los mismos colores de estado. */
-.nivel .card::before {
-  content: "";
-  position: absolute; inset: -35%;
-  pointer-events: none;
-  background:
-    radial-gradient(closest-side at 22% 18%, var(--violeta), transparent),
-    radial-gradient(closest-side at 78% 42%, var(--verde), transparent),
-    radial-gradient(closest-side at 38% 88%, var(--accent), transparent);
-  filter: blur(22px);
-  opacity: var(--vidrio-luz);
-}
-
-.nivel .celda {
-  position: relative; z-index: 1;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--vidrio-viva);
-  -webkit-backdrop-filter: blur(4px) saturate(1.7);
-  backdrop-filter: blur(4px) saturate(1.7);
-  box-shadow: inset 0 1px 0 var(--vidrio-canto), 0 3px 10px var(--vidrio-sombra);
-}
-.nivel .celda + .celda { margin-top: 6px; }
-/* El separador de un pixel es gramática de lista agrupada; entre paneles
-   sueltos sobra. */
-.nivel .celda + .celda::before { content: none; }
-.nivel .celda .celda__nom { color: var(--label); font-weight: 600; }
-.nivel .celda .celda__pie { color: var(--label-tenue); }
-.nivel .celda:hover { background: var(--card-hi); }
-
-.nivel .celda.is-aprobada {
-  background: var(--vidrio-hecha);
-  -webkit-backdrop-filter: blur(7px) saturate(.55);
-  backdrop-filter: blur(7px) saturate(.55);
-  box-shadow: inset 0 1px 0 var(--vidrio-canto-tenue);
-}
-.nivel .celda.is-aprobada .celda__nom { color: var(--label-2); font-weight: 400; }
-.nivel .celda.is-aprobada .celda__pie { color: var(--label-2); }
-.nivel .celda.is-aprobada .chip__pt { opacity: .55; }
-
-/* La celda abierta manda por encima del material, o se pierde entre paneles. */
-.nivel .celda.is-abierta {
-  background: var(--card-hi);
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .nivel .card::before { display: none; }
-  .nivel .celda { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--card-hi); }
-  .nivel .celda.is-aprobada { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--card); }
-}
+.nivel .card { padding: 7px; }
 
 /* --------------------------------------------------------- materia */
 
@@ -581,14 +523,16 @@ p { margin: 0; }
 .mat__der { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .mat__nota { font-size: 16px; font-variant-numeric: tabular-nums; color: var(--label-2); }
 
-.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--label-2); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600;
+  padding: 3px 10px; border-radius: 999px;
+  color: var(--sit-fg); background: var(--sit-bg);
+}
 .chip__pt { width: 9px; height: 9px; border-radius: 50%; background: var(--gris); flex-shrink: 0; }
-.chip[data-e="cursando"]     .chip__pt { background: var(--naranja); }
-.chip[data-e="regularizada"] .chip__pt { background: var(--verde); }
-.chip[data-e="promocionada"] .chip__pt { background: var(--violeta); }
-.chip[data-e="abandonada"]   .chip__pt { background: var(--rojo); }
-.chip--puede { color: var(--accent); font-weight: 500; }
-.chip--puede .chip__pt { background: var(--accent); }
+
+.mat__flecha { color: inherit; }
+#electivas .chip { padding: 0; background: none; }
 
 .mat__flecha { color: var(--label-3); font-size: 13px; transition: transform .18s ease; }
 .mat[aria-expanded="true"] .mat__flecha { transform: rotate(90deg); }
@@ -627,8 +571,9 @@ p { margin: 0; }
   display: inline-flex; align-items: center; gap: 7px;
 }
 .opt:hover { border-color: var(--label-3); }
-.opt[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
-.opt[aria-checked="true"] .chip__pt { background: #fff; }
+.opt[aria-checked="true"] { background: var(--sit-bg); border-color: var(--sit-bg); color: var(--sit-fg); font-weight: 600; }
+.opt[aria-checked="true"][data-sit="sin-cursar"] { border-color: var(--label-2); }
+.opt[aria-checked="true"] .chip__pt { background: currentColor !important; }
 
 .edit__campos { display: flex; gap: 10px; flex-wrap: wrap; }
 .campito { flex: 1 1 130px; }
@@ -671,12 +616,12 @@ p { margin: 0; }
 
 .nodo { cursor: pointer; }
 .nodo__caja {
-  fill: var(--card); stroke: var(--sep); stroke-width: 1;
+  fill: var(--sit-bg); stroke: transparent; stroke-width: 1;
   transition: fill .15s ease, stroke .15s ease;
 }
-.nodo:hover .nodo__caja { stroke: var(--accent); }
-.nodo__txt { font-size: 13px; font-weight: 600; fill: var(--label); pointer-events: none; }
-.nodo.is-sel .nodo__caja { stroke: var(--accent); stroke-width: 2.5; }
+.nodo:hover .nodo__caja { stroke: var(--label); stroke-width: 2; }
+.nodo__txt { font-size: 13px; font-weight: 600; fill: var(--sit-fg); pointer-events: none; }
+.nodo.is-sel .nodo__caja { stroke: var(--label); stroke-width: 3.5; }
 .nodo.is-apagado { opacity: .3; }
 
 .arista { fill: none; stroke: var(--label-3); stroke-width: 1.4; opacity: .55; }
@@ -754,7 +699,7 @@ p { margin: 0; }
   border: 1px solid var(--sep);
 }
 .veredicto[data-ok="1"] { border-color: var(--verde); color: var(--verde); }
-.veredicto[data-ok="0"] { border-color: var(--naranja); color: var(--naranja); }
+.veredicto[data-ok="0"] { border-color: var(--amarillo); color: var(--amarillo); }
 .veredicto span { color: var(--label-2); }
 
 .sim__alerta { font-size: 13px; color: var(--label-2); margin-top: 10px; line-height: 1.45; }
@@ -809,6 +754,78 @@ p { margin: 0; }
   font-family: var(--mono); font-size: 12.5px; color: var(--label);
 }
 
+/* ------------------------------------------------------------ horarios */
+
+.hor__alts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hor__alt {
+  font: inherit; text-align: left; cursor: pointer;
+  padding: 12px 14px; border-radius: var(--radio);
+  background: var(--card); color: var(--label); border: 2px solid transparent;
+}
+.hor__alt b { display: block; font-size: 16px; }
+.hor__alt span { display: block; font-size: 13px; color: var(--label-tenue); }
+.hor__alt[aria-checked="true"] { border-color: var(--accent); }
+
+.hor { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.hor > .card + .card { margin-top: 0; }
+@media (max-width: 980px) { .hor { grid-template-columns: minmax(0, 1fr); } }
+
+.hor__lista { padding: 6px; max-height: 560px; overflow-y: auto; }
+.hor__grupo {
+  padding: 10px 8px 5px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--label-2);
+}
+.hor__mat {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  font: inherit; text-align: left; cursor: pointer;
+  padding: 8px; border-radius: 9px;
+  background: transparent; color: var(--label); border: 2px solid transparent;
+}
+.hor__mat:hover { background: var(--card-hi); }
+.hor__mat[aria-pressed="true"] { background: var(--card-hi); border-color: var(--label); }
+.hor__muestra { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+.hor__txt { min-width: 0; }
+.hor__nom { display: block; font-size: 14px; line-height: 1.25; }
+.hor__det { display: block; font-size: 12px; color: var(--label-tenue); }
+.hor__mas { margin: 8px; }
+
+.hor__panel { padding: 14px; }
+.hor__scroll { overflow-x: auto; }
+.hor__semana { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; }
+.hor__semana thead td:first-child { width: 88px; }
+.hor__semana th, .hor__semana td { border: 1px solid var(--sep); padding: 0; }
+.hor__semana thead td { border: 0; }
+.hor__turno { font-size: 13px; padding: 6px 0 !important; background: var(--card-hi); }
+.hor__num { font-size: 12px; font-weight: 500; color: var(--label-2); padding: 4px 0 !important; }
+.hor__dia { font-size: 13px; text-align: left; padding: 0 8px !important; }
+.hor__corte { border-left: 2px solid var(--label-2) !important; }
+.hor__bloque {
+  display: block; width: 100%; height: 40px; padding: 0;
+  font: inherit; font-size: 10px; font-weight: 700; overflow: hidden;
+  background: transparent; color: var(--label); border: 0; cursor: pointer;
+  touch-action: manipulation; user-select: none;
+}
+.hor__bloque:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.hor__bloque:focus-visible { outline-offset: -2px; border-radius: 0; }
+
+/* Doce colores para distinguir materias. La sigla va escrita en cada bloque. */
+[data-c="0"] { background: #7A45C4 !important; color: #FFFFFF !important; }
+[data-c="1"] { background: #38BDF8 !important; color: #04222F !important; }
+[data-c="2"] { background: #A8D84E !important; color: #1B2600 !important; }
+[data-c="3"] { background: #FFD43B !important; color: #2B2100 !important; }
+[data-c="4"] { background: #B0236B !important; color: #FFFFFF !important; }
+[data-c="5"] { background: #0F766E !important; color: #FFFFFF !important; }
+[data-c="6"] { background: #1E4FBF !important; color: #FFFFFF !important; }
+[data-c="7"] { background: #6B4A36 !important; color: #FFFFFF !important; }
+[data-c="8"] { background: #BE123C !important; color: #FFFFFF !important; }
+[data-c="9"] { background: #F9A8D4 !important; color: #3D0A24 !important; }
+[data-c="10"] { background: #99F6E4 !important; color: #042F2A !important; }
+[data-c="11"] { background: #475569 !important; color: #FFFFFF !important; }
+
+.hor__aviso { min-height: 1.4em; margin-top: 10px; font-size: 13px; color: var(--rojo); }
+.hor__acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.hor__acciones .bt[hidden] { display: none; }
+
 /* ---------------------------------------------------------- adaptacion */
 
 @media (min-width: 700px) {
@@ -819,6 +836,8 @@ p { margin: 0; }
   body { font-size: 16px; }
   .row__input { width: 76px; }
   .mapa__claves { display: none; }
+  .hor__alts { gap: 6px; }
+  .hor__alt { padding: 9px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -845,10 +864,32 @@ p { margin: 0; }
   color: var(--label-3); margin-left: 6px;
 }
 
-/* Materia opcional que decidiste no cursar: sigue visible para poder cambiar de
-   idea, pero se lee como apagada. */
-.celda.is-anulada .celda__nom { color: var(--label-2); text-decoration: line-through; }
-.celda.is-anulada .celda__pie { color: var(--label-3); }
+/* ------------------------------------------------------- planificador */
+/* Un cuatrimestre por tarjeta: encabezado con la carga horaria a la derecha,
+   una barra fina que la compara contra el tope, y las materias como filas. */
+
+.plan__cuatri { margin-bottom: 12px; }
+
+.plan__cab {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 13px 16px 7px;
+}
+.plan__cab-t { font-size: 15px; font-weight: 600; color: var(--label); }
+.plan__cab-h { font-size: 13px; color: var(--label-2); flex-shrink: 0; }
+
+.plan__barra {
+  height: 3px; margin: 0 16px 4px;
+  border-radius: 2px; background: var(--sep); overflow: hidden;
+}
+.plan__barra i {
+  display: block; height: 100%; border-radius: 2px;
+  background: var(--accent);
+}
+
+.plan__vacio {
+  padding: 8px 16px 14px;
+  font-size: 13.5px; line-height: 1.45; color: var(--label-2);
+}
 
 /* Encabezado de grupo dentro de la lista del simulador. */
 .sim__grupo {
@@ -929,8 +970,14 @@ p { margin: 0; }
     --sep: #c8c8cc; --track: #eee;
     --label: #000; --label-2: #444; --label-3: #777;
     --label-tenue: #333;
-    --accent: #0a4ea8; --gris: #777; --naranja: #a04e00;
+    --accent: #0a4ea8; --gris: #777;
     --amarillo: #7a5f00; --verde: #16702f; --violeta: #5f2f96; --rojo: #a52a22;
+    --st-hecha-bg: #4DC262;  --st-hecha-fg: #06240D;
+    --st-reg-bg:   #FFD43B;  --st-reg-fg:   #2B2100;
+    --st-cur-bg:   #7A45C4;  --st-cur-fg:   #FFFFFF;
+    --st-puede-bg: #1565D8;  --st-puede-fg: #FFFFFF;
+    --st-bloq-bg:  #DCDCE1;  --st-bloq-fg:  #3F3F46;
+    --st-aban-bg:  #C4342B;  --st-aban-fg:  #FFFFFF;
   }
 
   /* Solo va el plan: el resto son controles que impresos no sirven. */
@@ -938,7 +985,7 @@ p { margin: 0; }
   #editor-materia, #aviso, .no-papel { display: none; }
 
   .wrap, .wrap--ancho { max-width: none; padding: 0; }
-  .grilla { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .grilla { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 
   /* Los titulos de seccion vuelven a escala de papel: 24px en una hoja comen
      espacio que necesita la grilla. */
@@ -959,19 +1006,12 @@ p { margin: 0; }
   .celda, .row, .nivel__cab { break-inside: avoid; }
   .nivel__cab { break-after: avoid; }
 
-  /* El vidrio no existe en papel: sin fondo detrás el desenfoque no hace nada
-     y el campo de luz sólo mancha la hoja. Vuelve a ser una lista con líneas. */
-  .nivel .card { padding: 0; overflow: visible; }
-  .nivel .card::before { display: none; }
-  .nivel .celda {
-    padding: 9px 11px; border-radius: 0; margin-top: 0;
-    background: none; box-shadow: none;
-    -webkit-backdrop-filter: none; backdrop-filter: none;
+  /* El color es la información: se imprime tal cual. */
+  .celda, .chip, .tj {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  .nivel .celda + .celda { border-top: 1px solid var(--sep); }
-  .nivel .celda .celda__nom { font-weight: 600; }
-  .nivel .celda.is-aprobada { background: none; }
-  .nivel .celda.is-aprobada .celda__nom { font-weight: 400; }
+  .nivel .card { padding: 3px; }
+  .celda.is-abierta { outline: 0; }
 }
 
 /* Prioridad manual de un final. Cicla Normal → Alta → Baja. */
@@ -989,7 +1029,7 @@ p { margin: 0; }
 /* La prioridad la calcula la app: es una etiqueta, no un control. */
 .prio { cursor: default; pointer-events: none; }
 .prio[data-p="alta"]  { border-color: var(--rojo); color: var(--rojo); }
-.prio[data-p="media"] { border-color: var(--naranja); color: var(--naranja); }
+.prio[data-p="media"] { border-color: var(--amarillo); color: var(--amarillo); }
 .prio[data-p="baja"]  { color: var(--label-3); }
 
 /* Fila que se despliega para mostrar qué materias hay detrás de cada número. */
@@ -1044,9 +1084,9 @@ p { margin: 0; }
   transition: background .5s ease;
 }
 .prog__tick[data-e="aprobada"]     { background: var(--verde); }
-.prog__tick[data-e="promocionada"] { background: var(--violeta); }
+.prog__tick[data-e="promocionada"] { background: var(--verde); }
 .prog__tick[data-e="regularizada"] { background: var(--amarillo); }
-.prog__tick[data-e="cursando"]     { background: var(--naranja); animation: prog-late 1.6s ease-in-out infinite; }
+.prog__tick[data-e="cursando"]     { background: var(--violeta); animation: prog-late 1.6s ease-in-out infinite; }
 .prog__tick[data-e="abandonada"]   { background: var(--rojo); opacity: .5; }
 .prog__tick.is-fantasma            { background: var(--accent); opacity: .45; }
 @keyframes prog-late { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
