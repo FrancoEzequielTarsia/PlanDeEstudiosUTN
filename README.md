@@ -74,7 +74,11 @@ te muestran cómo quedarías, sin tocar lo que cargaste.
 
 Herramienta para planificar la próxima cursada: elegís una materia (de las que podés cursar o estás
 cursando) y pintás sus bloques en la grilla de la semana. Hay tres alternativas, se guardan solas
-y viajan en el respaldo JSON. Los horarios se cargan a mano: la app no conoce las comisiones.
+y viajan en el respaldo JSON.
+
+Si existe un `cursos.js` local, la materia elegida muestra además sus cursos con horario, profesor
+y puntaje, y al tocar uno se pintan sus bloques; no deja pisar otra materia. Ese archivo no se
+versiona: son datos de terceros. Sin él, los bloques se pintan a mano.
 
 ### Los colores
 
@@ -92,6 +96,7 @@ abandonada. No hay leyenda que estudiar: cada materia dice su situación escrita
 | `calculo.js` | **La aritmética oficial.** No toca el DOM. |
 | `disco.js` | Copia automática en un archivo del disco. Aislado del resto. |
 | `app.js` | Render e interacción. No calcula nada. |
+| `cursos.js` | Opcional y local (ignorado por git): cursos tomados del UTN.BA Helper. |
 | `test-calculo.js` | Pruebas de `calculo.js`. |
 | `PRODUCT.md` | Verdad de producto: definiciones, fuentes y decisiones abiertas. |
 | `DESIGN.md` | Decisiones visuales durables. |

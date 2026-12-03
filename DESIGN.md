@@ -97,8 +97,9 @@ Es exactamente la navegación por *push* de la referencia: no ensucian el nivel 
 siendo tres secciones, no seis) y no abren ventanas del navegador. Reglas que se derivan:
 
 - Son de **sólo lectura**: calculan sobre los datos y nunca los escriben. La excepción es
-  **Planificar mi cursada**, que guarda tres alternativas de horarios pintadas a mano sobre la
-  grilla de la preinscripción del SIU. Dos materias nunca ocupan el mismo bloque, y cada bloque
+  **Planificar mi cursada**, que guarda tres alternativas de horarios sobre la grilla de la
+  preinscripción del SIU, pintadas a mano o tomadas de un curso de la lista que aparece debajo
+  (sólo si existe `cursos.js`). La lista dice siempre de dónde salen los datos y de qué fecha son. Dos materias nunca ocupan el mismo bloque, y cada bloque
   lleva la sigla escrita además del color.
 - El estado de la herramienta (qué materias marcaste en el simulador) es efímero y vive en
   memoria: no se guarda, porque es una prueba, no un dato.

@@ -826,6 +826,27 @@ p { margin: 0; }
 .hor__acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .hor__acciones .bt[hidden] { display: none; }
 
+.hor__cursos { padding: 14px; margin-top: 14px; }
+.hor > .card + .card, .hor__cursos[hidden] { margin-top: 0; }
+.hor__cursos-tit { margin: 0 0 10px; font-size: 17px; }
+.hor__cursos-lista {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px; margin-top: 12px;
+}
+.hor__curso {
+  display: flex; flex-direction: column; gap: 4px;
+  font: inherit; text-align: left; cursor: pointer;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--card-hi); color: var(--label); border: 2px solid transparent;
+}
+.hor__curso:hover { border-color: var(--accent); }
+.hor__curso[aria-pressed="true"] { border-color: var(--verde); }
+.hor__curso-hs { font-size: 13px; }
+.hor__curso-prof { display: flex; flex-direction: column; font-size: 12.5px; color: var(--label-tenue); }
+.hor__curso-est { margin-top: auto; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.hor__curso[aria-pressed="true"] .hor__curso-est { color: var(--verde); }
+.hor__curso.is-choca .hor__curso-est { color: var(--rojo); }
+
 /* ---------------------------------------------------------- adaptacion */
 
 @media (min-width: 700px) {

@@ -3,3 +3,6 @@ plan-k23*.json
 
 # Estado local de impeccable live mode (config y journal de sesiones).
 .impeccable/
+
+# Cursos y puntajes de profesores tomados del Helper: datos de terceros.
+cursos.js

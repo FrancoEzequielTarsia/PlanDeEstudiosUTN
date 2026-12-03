@@ -2147,6 +2147,7 @@
     pintarMaterias(grupos, color);
     pintarSemana(color);
     pintarPieHorario();
+    pintarCursos();
   }
 
   function pintarAlternativas() {
@@ -2193,7 +2194,8 @@
         txt.appendChild(el('span', 'hor__nom', m.nombre));
         var detalle = siglaDe(m);
         if (typeof m.horas === 'number') {
-          detalle += ' · ' + n + ' de ' + m.horas + ' bloques' + (n === m.horas ? ' ✓' : '');
+          var meta = (m.duracion === 'anual' && n === 2 * m.horas) ? n : m.horas;
+          detalle += ' · ' + n + ' de ' + meta + ' bloques' + (n === meta ? ' ✓' : '');
         } else {
           detalle += ' · ' + n + (n === 1 ? ' bloque' : ' bloques');
         }
@@ -2359,6 +2361,128 @@
       datos.horarios[altActiva] = {};
       cerrarTrazo();
     });
+  }
+
+  // ------------------------------------------------- cursos del Helper
+  //
+  // `cursos.js` es opcional y local (no va al repo): una foto de los cursos que
+  // muestra el UTN.BA Helper. Si no está, los bloques se pintan a mano.
+
+  var CURSOS = window.CURSOS_SIU || null;
+  var periodoElegido = '1C';
+  var PERIODOS = { '1C': '1.º cuatr.', '2C': '2.º cuatr.', 'A': 'Anual' };
+  // Minuto del día en que empieza cada bloque de 45 minutos.
+  var INICIOS = {
+    M: [465, 510, 555, 615, 660, 705, 750],
+    T: [810, 855, 900, 960, 1005, 1050, 1095],
+    N: [1095, 1140, 1185, 1245, 1290, 1335]
+  };
+  var DIAS_SIU = ['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
+
+  function bloquesDeHorario(horario) {
+    var claves = [];
+    var re = /(\w+) \((Mañana|Tarde|Noche)\) (\d+):(\d+)hs a (\d+):(\d+)hs/g, x;
+    while ((x = re.exec(horario))) {
+      var dia = DIAS_SIU.indexOf(x[1]);
+      var turno = x[2] === 'Mañana' ? 'M' : x[2].charAt(0);
+      var desde = +x[3] * 60 + +x[4], hasta = +x[5] * 60 + +x[6];
+      if (dia < 0) continue;
+      INICIOS[turno].forEach(function (ini, i) {
+        var medio = ini + 22;
+        if (medio > desde && medio < hasta) claves.push(dia + '-' + turno + '-' + i);
+      });
+    }
+    return claves;
+  }
+
+  function horarioCorto(horario) {
+    return horario.replace(/ \((Mañana|Tarde|Noche)\)/g, '').replace(/Miercoles/g, 'Miércoles')
+      .replace(/Sabado/g, 'Sábado').replace(/hs a /g, '–').replace(/hs/g, '').replace(/ y /g, ' · ');
+  }
+
+  // De cada período, sólo el año más nuevo.
+  function cursosDe(codigo) {
+    var todos = (CURSOS && CURSOS.materias[codigo]) || [];
+    var ultimo = {};
+    todos.forEach(function (c) { ultimo[c.periodo] = Math.max(ultimo[c.periodo] || 0, c.anio); });
+    return todos.filter(function (c) { return c.anio === ultimo[c.periodo]; });
+  }
+
+  function usarCurso(claves) {
+    var alt = datos.horarios[altActiva];
+    var choque = claves.filter(function (k) { return alt[k] && alt[k] !== pincel; })[0];
+    if (choque) {
+      avisarHorario('No se puede: ese curso se superpone con ' +
+        (indice[alt[choque]] ? indice[alt[choque]].nombre : alt[choque]) + '.');
+      return;
+    }
+    quitarDeAlternativa(alt, pincel);
+    claves.forEach(function (k) { alt[k] = pincel; });
+    avisarHorario('');
+    cerrarTrazo();
+  }
+
+  function pintarCursos() {
+    var cont = document.getElementById('hor-cursos');
+    cont.textContent = '';
+    var m = pincel && indice[pincel];
+    cont.hidden = !(CURSOS && m);
+    if (cont.hidden) return;
+
+    cont.appendChild(el('h3', 'hor__cursos-tit', 'Cursos de ' + m.nombre));
+    var lista = cursosDe(m.codigo);
+    if (!lista.length) {
+      cont.appendChild(el('p', 'sim__ayuda', 'No tengo cursos de esta materia: pintá los bloques a mano.'));
+      return;
+    }
+
+    var periodos = ['1C', '2C', 'A'].filter(function (p) {
+      return lista.some(function (c) { return c.periodo === p; });
+    });
+    var periodo = periodos.indexOf(periodoElegido) >= 0 ? periodoElegido : periodos[0];
+    var seg = el('div', 'seg seg--mini');
+    periodos.forEach(function (p) {
+      var anio = lista.filter(function (c) { return c.periodo === p; })[0].anio;
+      var b = el('button', 'seg__btn', PERIODOS[p] + ' ' + anio);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(p === periodo));
+      b.addEventListener('click', function () { periodoElegido = p; pintarCursos(); });
+      seg.appendChild(b);
+    });
+    cont.appendChild(seg);
+
+    var alt = datos.horarios[altActiva];
+    var propios = bloquesDe(alt, m.codigo);
+    var filas = el('div', 'hor__cursos-lista');
+    lista.filter(function (c) { return c.periodo === periodo; }).forEach(function (c) {
+      var claves = bloquesDeHorario(c.horario);
+      var elegido = propios === claves.length && claves.every(function (k) { return alt[k] === m.codigo; });
+      var choca = claves.map(function (k) { return alt[k]; })
+        .filter(function (x) { return x && x !== m.codigo; })[0];
+
+      var b = el('button', 'hor__curso' + (choca ? ' is-choca' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(elegido));
+      b.appendChild(el('b', null, c.curso + (c.sede === 'Medrano' ? '' : ' · ' + c.sede)));
+      b.appendChild(el('span', 'hor__curso-hs', horarioCorto(c.horario)));
+      var quienes = el('span', 'hor__curso-prof');
+      if (!c.profes.length) quienes.appendChild(el('span', null, 'Sin profesor informado'));
+      c.profes.forEach(function (p) {
+        quienes.appendChild(el('span', null, p.nombre +
+          (p.puntaje === null ? ' · sin puntaje' : ' · ' + Math.round(p.puntaje) + ' pts')));
+      });
+      b.appendChild(quienes);
+      var estado = elegido ? '✓ Coincide con tus bloques'
+        : choca ? 'Choca con ' + (indice[choca] ? siglaDe(indice[choca]) : choca) : 'Usar';
+      b.appendChild(el('span', 'hor__curso-est', estado));
+      b.addEventListener('click', function () { usarCurso(claves); });
+      filas.appendChild(b);
+    });
+    cont.appendChild(filas);
+    cont.appendChild(el('p', 'sim__nota', 'Datos del UTN.BA Helper al ' +
+      CURSOS.fecha.split('-').reverse().join('/') + '. No son oficiales, los puntajes salen de ' +
+      'encuestas parciales y los cursos pueden cambiar el cuatrimestre que viene.'));
   }
 
   // ------------------------------------------------------------- arranque
