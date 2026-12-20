@@ -62,6 +62,18 @@
 
   function estadoDe(rec) { return (rec && rec.estado) || 'sin-cursar'; }
 
+  // ¿No hay nada cargado? La sincronización no deja que un estado así pise a otro.
+  function sinDatos(d) {
+    var base = ajustesVacios();
+    return !d.electivas.length &&
+      Object.keys(d.materias).every(function (k) {
+        var r = d.materias[k];
+        return estadoDe(r) === 'sin-cursar' && r.nota === null && r.anio === null;
+      }) &&
+      Object.keys(base).every(function (k) { return d.ajustes[k] === base[k]; }) &&
+      (d.horarios || []).every(function (alt) { return !Object.keys(alt).length; });
+  }
+
   // --- correlativas -------------------------------------------------------
   // El mapa del plan distingue dos tipos de correlativa y la distincion es real:
   //   REGULARIZAR - alcanza con tener la cursada aprobada,
@@ -794,6 +806,7 @@
     proyeccion: proyeccion,
     simular: simular,
     promedio: promedio,
-    metricas: metricas
+    metricas: metricas,
+    sinDatos: sinDatos
   };
 });

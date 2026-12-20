@@ -650,7 +650,7 @@ p { margin: 0; }
 .modal__in { padding: 20px; }
 .modal__title { font-size: 19px; margin-bottom: 14px; }
 .modal__lab { display: block; font-size: 13px; color: var(--label-2); margin: 14px 0 6px; }
-.modal__pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.modal__pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 
 .bt {
   font: inherit; font-size: 15px;
