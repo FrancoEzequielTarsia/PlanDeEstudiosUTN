@@ -405,6 +405,19 @@
   </div>
 </div>
 
+<dialog class="modal" id="modal-conflicto" aria-labelledby="conflicto-titulo">
+  <form method="dialog" class="modal__in">
+    <h2 class="modal__title" id="conflicto-titulo">Hay cambios distintos</h2>
+    <p>Este dispositivo y el servidor cambiaron por separado. ¿Cuál querés conservar?
+       Si usás el del servidor, primero se descarga una copia de lo de este dispositivo.</p>
+    <div class="modal__pie">
+      <button type="submit" value="" class="bt">Decidir después</button>
+      <button type="submit" value="local" class="bt">Lo de este dispositivo</button>
+      <button type="submit" value="servidor" class="bt">Lo del servidor</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="modal" id="modal-electiva">
   <form method="dialog" class="modal__in">
     <h2 class="modal__title">Agregar una electiva</h2>
@@ -422,6 +435,7 @@
 <script src="plan.js"></script>
 <script src="calculo.js"></script>
 <script src="disco.js"></script>
+<script src="sync.js"></script>
 <!-- Opcional y local: si falta, la app funciona igual. -->
 <script src="cursos.js"></script>
 <script src="app.js"></script>

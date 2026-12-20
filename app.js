@@ -51,11 +51,6 @@
     todas().forEach(function (m) { indice[m.codigo] = m; });
   }
 
-  function rec(id) {
-    if (!datos.materias[id]) datos.materias[id] = C.registroVacio();
-    return datos.materias[id];
-  }
-
   function estadoDe(id) { return C.estadoDe(datos.materias[id]); }
   function puedeCursar(m) { return C.puedeCursar(m, estadoDe); }
   function faltantes(m) { return C.faltantes(m, estadoDe); }
@@ -85,13 +80,16 @@
     if (crudo) {
       try {
         var d = JSON.parse(crudo);
-        if (d && d.materias) adoptar(d);
+        if (!d || !d.materias) throw new Error('formato');
+        adoptar(d);
       } catch (e) {
+        if (window.Sync) window.Sync.olvidar();
         avisar('El estado guardado estaba dañado y no se pudo leer, así que la app arranca vacía. ' +
                'Si tenés un respaldo, usá Importar.');
       }
       return;
     }
+    if (window.Sync) window.Sync.olvidar();
 
     // Migración desde la versión anterior, donde "Regularizada" significaba
     // materia aprobada. Ahora significa cursada aprobada con final adeudado, así
@@ -159,6 +157,37 @@
     }
     // Copia adicional en el archivo del disco, si está configurada.
     if (window.Disco) window.Disco.escribir(texto);
+    if (window.Sync) window.Sync.cambio();
+  }
+
+  // ------------------------------------------------------- sincronizacion
+
+  // Estado que llega de otro dispositivo. Se vacía el deshacer para que un
+  // "atrás" no revierta cambios hechos en otro lado.
+  function aplicarRemoto(d) {
+    if (!d || !d.materias) return;
+    adoptar(d);
+    pila = [];
+    ultimoGuardado = JSON.stringify(datos, null, 2);
+    if (persistencia) {
+      try { localStorage.setItem(CLAVE, ultimoGuardado); } catch (e) { persistencia = false; }
+    }
+    if (window.Disco) window.Disco.escribir(ultimoGuardado);
+    botonDeshacer();
+    abierta = null; enMapa = null;
+    pintarAjustes();
+    pintarTodo();
+    if (HERRAMIENTAS[seccion]) irA(seccion);
+  }
+
+  // Devuelve 'servidor', 'local' o '' (Esc o "Decidir después").
+  function preguntarConflicto() {
+    return new Promise(function (res) {
+      var d = document.getElementById('modal-conflicto');
+      d.returnValue = '';   // Esc conserva el valor del cierre anterior
+      d.addEventListener('close', function () { res(d.returnValue); }, { once: true });
+      d.showModal();
+    });
   }
 
   function avisar(texto) {
@@ -303,7 +332,7 @@
   // ------------------------------------------------------------ materias
 
   function editor(m) {
-    var r = rec(m.codigo);
+    var r = datos.materias[m.codigo] || C.registroVacio();
     var caja = el('div', 'edit');
 
     // Las que no cuentan se cargan igual que cualquier otra —para que quede
@@ -336,6 +365,7 @@
       o.appendChild(document.createTextNode(e.etiqueta));
       o.addEventListener('click', function () {
         var yaEstabaAprobada = !!C.APROBADAS[r.estado];
+        datos.materias[m.codigo] = r;
         r.estado = e.id;
         if (e.id === 'sin-cursar') { r.nota = null; r.anio = null; }
         else if (!r.anio) r.anio = CICLO;
@@ -2550,6 +2580,16 @@
       pintarSimulador();
     });
 
+    if (window.Sync) {
+      window.Sync.iniciar({
+        leer: function () { return JSON.stringify(datos, null, 2); },
+        aplicar: aplicarRemoto,
+        vacio: function () { return C.sinDatos(datos); },
+        preguntar: preguntarConflicto,
+        respaldar: exportar
+      });
+    }
+
     if (window.Disco) {
       window.Disco.iniciar(pintarDisco);
       document.getElementById('btn-disco').addEventListener('click', tocarDisco);
@@ -2617,11 +2657,17 @@
       document.getElementById('file-importar').click();
     });
     document.getElementById('file-importar').addEventListener('change', function () {
-      if (this.files && this.files[0]) importar(this.files[0]);
+      if (this.files && this.files[0] &&
+          (!window.Sync || !window.Sync.activa() || C.sinDatos(datos) ||
+           window.confirm('Importar reemplaza tus datos, también en los otros dispositivos sincronizados. ¿Seguir?'))) {
+        importar(this.files[0]);
+      }
       this.value = '';
     });
     document.getElementById('btn-reiniciar').addEventListener('click', function () {
-      if (!window.confirm('Esto borra todas las materias, electivas y ajustes que cargaste. ¿Seguro?')) return;
+      var tambien = window.Sync && window.Sync.activa() ?
+        ' También se borra en los otros dispositivos sincronizados.' : '';
+      if (!window.confirm('Esto borra todas las materias, electivas y ajustes que cargaste.' + tambien + ' ¿Seguro?')) return;
       datos = { materias: {}, electivas: [], ajustes: C.ajustesVacios(), horarios: normalizarHorarios() };
       abierta = null; enMapa = null;
       guardar();

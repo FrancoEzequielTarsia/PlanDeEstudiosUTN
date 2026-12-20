@@ -674,6 +674,16 @@ var analistaFin = C.tituloIntermedio(PLAN_K23, estadosDe(todo));
 comprobar('con todo aprobado el titulo esta logrado', analistaFin.logrado, true);
 
 
+// --- sinDatos (lo usa la sincronizacion para no pisar datos) -------------
+var nada = function () { return { materias: {}, electivas: [], ajustes: C.ajustesVacios(), horarios: [{}, {}, {}] }; };
+var conRegistro = nada(); conRegistro.materias.X = C.registroVacio();
+var conEstado = nada(); conEstado.materias.X = { estado: 'aprobada', nota: null, anio: null };
+var conHorario = nada(); conHorario.horarios[0]['0-M-0'] = 'X';
+comprobar('sin nada cargado', C.sinDatos(nada()), true);
+comprobar('un registro vacio no es un dato', C.sinDatos(conRegistro), true);
+comprobar('un estado si es un dato', C.sinDatos(conEstado), false);
+comprobar('un horario pintado si es un dato', C.sinDatos(conHorario), false);
+
 console.log('\n' + (fallas === 0
   ? 'Todo en orden: ' + corridas + ' comprobaciones.'
   : fallas + ' de ' + corridas + ' comprobaciones fallaron.'));

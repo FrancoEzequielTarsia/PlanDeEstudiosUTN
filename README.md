@@ -32,6 +32,17 @@ Al reabrir la página el navegador puede volver a pedir permiso sobre ese archiv
 click en «Reactivar» y no hay que volver a elegirlo. También queda siempre **Exportar**, que baja
 el JSON a mano.
 
+### Sincronizar entre dispositivos (opcional)
+
+```
+python3 server.py --bind <IP privada> --port 8081
+```
+
+Abriendo la app desde esa dirección, el avance se comparte entre dispositivos. Si dos cambiaron
+cosas distintas, pregunta cuál conservar. **No tiene contraseña**: usalo sólo en una red privada
+(por ejemplo Tailscale), nunca expuesto a internet. Los datos quedan en
+`~/.local/share/plan-k23/estado.db`, con las últimas 200 versiones.
+
 ### Los cinco estados
 
 Sin cursar · Cursando · **Regularizada** · **Promocionada** · Abandonada.
@@ -96,6 +107,9 @@ abandonada. No hay leyenda que estudiar: cada materia dice su situación escrita
 | `calculo.js` | **La aritmética oficial.** No toca el DOM. |
 | `disco.js` | Copia automática en un archivo del disco. Aislado del resto. |
 | `app.js` | Render e interacción. No calcula nada. |
+| `server.py` | Opcional: sirve la app y guarda el avance en SQLite. |
+| `sync.js` | Sincroniza con `server.py`. Sin él no hace nada. |
+| `test-sync.js` | Pruebas de la sincronización (`node test-sync.js`). |
 | `cursos.js` | Opcional y local (ignorado por git): cursos tomados del UTN.BA Helper. |
 | `test-calculo.js` | Pruebas de `calculo.js`. |
 | `PRODUCT.md` | Verdad de producto: definiciones, fuentes y decisiones abiertas. |
